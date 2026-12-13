@@ -33,3 +33,4 @@ node_modules/
 /target/screenshot-*
 
 /apps/corvid-tauri/target/
+/apps/corvid-gpui/target/

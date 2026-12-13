@@ -7,13 +7,17 @@
 #
 #   tools/dev/apt-ci.sh          egui shell dependencies
 #   tools/dev/apt-ci.sh --tauri  egui + Tauri/WebKitGTK dependencies
+#   tools/dev/apt-ci.sh --gpui   egui + GPUI/X11 development dependencies
 set -euo pipefail
 
 TAURI=0
+GPUI=0
 if [ "${1:-}" = "--tauri" ]; then
   TAURI=1
+elif [ "${1:-}" = "--gpui" ]; then
+  GPUI=1
 elif [ $# -gt 0 ]; then
-  echo "Usage: $0 [--tauri]" >&2
+  echo "Usage: $0 [--tauri|--gpui]" >&2
   exit 2
 fi
 
@@ -27,4 +31,8 @@ sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa
 if [ "$TAURI" = "1" ]; then
   sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
     libxdo-dev libssl-dev patchelf
+fi
+if [ "$GPUI" = "1" ]; then
+  sudo apt-get install -y libfontconfig-dev libfreetype-dev libxkbcommon-dev \
+    libxkbcommon-x11-dev libxcb1-dev
 fi
