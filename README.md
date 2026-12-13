@@ -16,20 +16,26 @@ want a familiar mail workflow without a proprietary client.
 
 ![GPUI light](docs/screenshots/gpui-main-light.png)
 
-The newest shell lives in [`apps/corvid-gpui`](apps/corvid-gpui): [GPUI](https://crates.io/crates/gpui)
-0.3, Zed's GPU-accelerated UI library, over the same Rust mail core. It defaults to a light theme,
-groups the list by date, and has a dark mode. Folder switching, message opening, read/unread,
-star, soft delete, and reload all write through `corvid-core-store`; HTML is sanitized to plain
-text before the reader sees it. A synthetic mailbox is seeded into SQLite on first run.
+The newest shell lives in [`apps/corvid-gpui`](apps/corvid-gpui): [GPUI Kit](https://crates.io/crates/gpui-kit)
+0.13 (GPUI 0.3.16), Zed's GPU-accelerated UI library, over the same Rust mail core. It defaults to
+a light theme, groups the list by date, and has a dark mode. Folder switching, message opening,
+read/unread, star, soft delete, and reload all write through `corvid-core-store`; HTML is
+sanitized to plain text before the reader sees it. A synthetic mailbox is seeded into SQLite on
+first run.
+
+The GPUI shell now also has FTS search, account settings (IMAP/SMTP, keychain password), one-shot
+IMAP sync and an IDLE watch with live refresh, plain-text compose/reply/forward with SMTP send and
+local drafts, and attachment saving through the platform picker. Release CI attaches experimental
+GPUI archives for Linux, Windows, and macOS.
 
 ```bash
 cargo run --manifest-path apps/corvid-gpui/Cargo.toml
 ```
 
 Linux additionally needs `libfontconfig1-dev libfreetype-dev libxkbcommon-dev
-libxkbcommon-x11-dev libxcb1-dev`; X11 and Wayland backends are both built. Compose, search, IMAP
-sync, attachments, and packaging are not wired in this shell yet, and the buttons say so instead
-of pretending to send.
+libxkbcommon-x11-dev libxcb1-dev libdbus-1-dev`; X11 and Wayland backends are both built. OAuth2
+accounts, compose attachments, server-side flag updates, and signed installers are still pending
+in this shell.
 
 ![GPUI dark](docs/screenshots/gpui-main-dark.png)
 
@@ -68,18 +74,19 @@ zh-Hans/en locale pass is still pending._
 
 ## Releases
 
-Pushing a `v*` tag (for example `v0.1.0`) builds the Tauri bundles on Linux, Windows, and macOS and
-creates a **draft** GitHub Release with generated notes and `SHA256SUMS.txt`. Review and publish
-the draft after the legal/signing gates. To run it manually, use Actions -> **Release** -> Run
-workflow, or:
+Pushing a `v*` tag (for example `v0.1.0`) builds the Tauri bundles plus experimental GPUI native
+archives on Linux, Windows, and macOS, then creates a **draft** GitHub Release with generated notes
+and `SHA256SUMS.txt`. Review and publish the draft after the legal/signing gates. To run it
+manually, use Actions -> **Release** -> Run workflow, or:
 
 ```bash
 gh workflow run release.yml -f version=0.1.0 -f draft=true -f prerelease=true
 ```
 
-The version must match `apps/corvid-tauri/tauri.conf.json`. Builds are unsigned until the signing
-gates in [docs/RELEASE.md](docs/RELEASE.md) are complete. Set `draft=false` only when you intend to
-publish directly.
+The version must match both `apps/corvid-tauri/tauri.conf.json` and
+`apps/corvid-gpui/Cargo.toml`. Builds are unsigned until the signing gates in
+[docs/RELEASE.md](docs/RELEASE.md) are complete. Set `draft=false` only when you intend to publish
+directly.
 
 ## Status
 

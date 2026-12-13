@@ -11,7 +11,9 @@ public release. Corvid is a local-first desktop application; it has no Corvid-op
 - Optional signatures, rules, and OAuth client settings.
 - Saved attachments in the folder you choose; Corvid never chooses one silently.
 
-The data directory is chosen by the app (or `CORVID_DATA_DIR`). Deleting that directory removes
+The data directory is chosen by the app (or `CORVID_DATA_DIR`). The GPUI shell defaults to
+`~/.local/share/Corvid` on Linux, `~/Library/Application Support/Corvid` on macOS, and
+`%LOCALAPPDATA%\Corvid` on Windows. Deleting that directory removes
 local mail data; see "Deleting your data" below for the keychain.
 
 ## Credentials

@@ -71,14 +71,17 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 ## M3c — GPUI native frontend
 
-- 🔄 GPUI 0.3 native app (`apps/corvid-gpui`) over the shared mail core: light-default
+- ✅ GPUI Kit 0.13 native app (`apps/corvid-gpui`) over the shared mail core: light-default
   sidebar/list/reader, date groups, dark toggle, read/unread, star, soft delete, and reload.
 - ✅ First-run synthetic demo imported through the real MIME parser and SQLite store; HTML is
   sanitized to plain text.
-- ✅ X11/Wayland backends; CI builds on Linux, Windows, and macOS; light/dark screenshots under
-  Xvfb + lavapipe.
-- 📋 Compose/send, search, IMAP sync/watch, attachment saving, account settings, keyboard
-  navigation, packaging, and a DPI/locale screenshot matrix.
+- ✅ FTS search, account settings with keychain password, one-shot IMAP sync and IDLE watch with
+  live refresh, plain-text compose/reply/forward, SMTP send with a Sent copy, drafts, and
+  attachment saving with a Downloads fallback.
+- ✅ X11/Wayland backends; CI builds and tests on Linux, Windows, and macOS; light/dark screenshots
+  under Xvfb + lavapipe; release CI packages Linux/Windows/macOS GPUI archives.
+- 📋 OAuth2 in the GPUI shell, compose attachments, server-side flag updates, server folder
+  discovery, keyboard navigation, and a DPI/locale screenshot matrix.
 - 📋 Make GPUI a required branch-protection check after the first green PR.
 
 ## M4 — Read, compose, attachments

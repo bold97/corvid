@@ -23,8 +23,9 @@ formats from Foxmail or any other mail client.
 
 - See the workspace `Cargo.lock` and `apps/corvid-gpui/Cargo.lock`. A `cargo deny` check and an
   SBOM are part of the release checklist.
-- The GPUI native shell uses `gpui` 0.3 (Apache-2.0) and its platform crates from the Zed project.
-  The shell's icons are Unicode text, not bundled artwork; text uses the operating system's fonts.
+- The GPUI native shell uses `gpui-kit` 0.13 / `gpui-component` and the GPUI 0.3.16 snapshot
+  (Apache-2.0) from the Zed and GPUI Kit projects. Its icons are Unicode text, not bundled
+  artwork; text uses the operating system's fonts.
 
 ## Reference client
 

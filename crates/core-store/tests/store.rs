@@ -530,6 +530,45 @@ fn accounts_isolate_folders_and_messages() {
 }
 
 #[test]
+fn update_account_changes_identity_and_keeps_messages() {
+    let (_dir, store) = open_temp_store();
+    let account = store
+        .add_account("old@example.test", "Old")
+        .expect("account");
+    let inbox = store.add_folder(account, "Inbox", "inbox").expect("folder");
+    let message = store
+        .import_eml(account, inbox, &fixture("plain.eml"))
+        .expect("message");
+
+    assert!(
+        store
+            .update_account(account, "new@example.test", "New Name")
+            .expect("update")
+    );
+    let account_row = store
+        .list_accounts()
+        .expect("accounts")
+        .into_iter()
+        .next()
+        .expect("account");
+    assert_eq!(account_row.address, "new@example.test");
+    assert_eq!(account_row.display_name, "New Name");
+    assert_eq!(
+        store
+            .get_message(message)
+            .expect("get")
+            .expect("message")
+            .account_id,
+        account
+    );
+    assert!(
+        !store
+            .update_account(account + 100, "missing@example.test", "Missing")
+            .expect("missing update")
+    );
+}
+
+#[test]
 fn soft_delete_hides_a_message_until_restored_or_purged() {
     let (_dir, store) = open_temp_store();
     let account = store.add_account("me@example.test", "Me").expect("account");

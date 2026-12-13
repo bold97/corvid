@@ -289,5 +289,12 @@ Each release's notes come from its section here.
   star, soft delete, and reload. A synthetic mailbox is imported through the real MIME parser and
   SQLite store on first run; HTML is sanitized to plain text. X11 and Wayland backends are enabled;
   `tools/dev/screenshot-gpui.sh` captures light/dark screenshots under Xvfb + lavapipe, and
-  `.github/workflows/gpui.yml` builds Linux, Windows, and macOS. Compose, search, IMAP sync, and
-  packaging remain unwired in this shell.
+  `.github/workflows/gpui.yml` builds Linux, Windows, and macOS. This first cut was read-only;
+  the following entry adds search, account settings, sync/watch, compose/send, attachments, and
+  packaging.
+- GPUI mail features: FTS search, account settings for IMAP/SMTP with the password in the OS
+  keychain, one-shot IMAP sync, long-lived IDLE watch with live list refresh, plain-text compose/
+  reply/forward, SMTP send with a Sent copy, local drafts, and attachment saving through the
+  platform picker with a Downloads fallback. The shell now uses GPUI Kit 0.13 (GPUI 0.3.16) for
+  IME-capable text inputs. Release CI packages experimental GPUI archives for Linux, Windows, and
+  macOS; the store moved to the OS data directory so packaged binaries are writable.
