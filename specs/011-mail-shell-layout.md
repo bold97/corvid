@@ -37,7 +37,10 @@ main window, using a three-region shell and a small keyboard subset.
    - `r` replies to the selected message; `f` forwards it.
    - `/` focuses search; `?` opens a shortcut summary.
    With a text field focused, all of the above are typed normally.
-7. **No implied features.** Archive, snooze, labels, priority inbox, multiple inboxes, threading,
+7. **Visual system.** Light and dark themes share one original design: layered neutral surfaces,
+   a teal accent, rounded controls, comfortable spacing, and readable type. No reference-client
+   logos, icons, colors, strings, or pixel layout are used.
+8. **No implied features.** Archive, snooze, labels, priority inbox, multiple inboxes, threading,
    and auto-save drafts are not shown or implied. Delete remains the reversible soft delete.
 
 ## States

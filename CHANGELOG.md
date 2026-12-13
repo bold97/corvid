@@ -221,6 +221,14 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- Visual refresh: an original Corvid theme for light and dark with layered neutral surfaces, a
+  teal accent, rounded controls, comfortable spacing, and larger readable type. The top bar has a
+  brand mark and a pill search field; the sidebar leads with a filled Compose button and compact
+  account rows with initials; folders are left-aligned and role-tagged; message rows show an
+  unread dot, flag control, sender, date, subject, and snippet; the reader is a card with an
+  avatar, date, and action rows; the composer has visible field surfaces and an accent Send
+  button. All ten DPI/theme screenshots were regenerated. No Gmail/Google assets, colors, or
+  layout were copied.
 - GitHub delivery: `https://github.com/bold97/corvid` runs CI on every pull request and push to
   main, plus CodeQL, dependency review, OpenSSF Scorecard, cargo-audit, and weekly Dependabot
   updates. Branch protection requires a pull request and the CI/CodeQL checks before merging.
