@@ -1190,7 +1190,7 @@ dependencies = [
 name = "corvid-gpui"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "corvid-core-mail",
  "corvid-core-secrets",
  "corvid-core-security",
