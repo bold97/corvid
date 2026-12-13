@@ -221,6 +221,13 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- GitHub delivery: `https://github.com/bold97/corvid` runs CI on every pull request and push to
+  main, plus CodeQL, dependency review, OpenSSF Scorecard, cargo-audit, and weekly Dependabot
+  updates. Branch protection requires a pull request and the CI/CodeQL checks before merging.
+  Dependencies moved to rusqlite 0.41 / libsqlite3-sys 0.39.1 / zbus_xml 5.2.1, clearing the
+  RustSec vulnerabilities and raising the workspace MSRV to 1.89; remaining audit output is
+  unmaintained-crate warnings only. The Linux runner setup removes a broken Microsoft apt source
+  before installing the GTK/wayland/dbus headers.
 - CI and PR automation: the repository now runs a pinned-action CI matrix (Ubuntu checks plus
   Windows/Ubuntu/macOS builds and tests), CodeQL for Rust and Actions, dependency review on pull
   requests, OpenSSF Scorecard, cargo-audit, and weekly grouped Dependabot updates. A pull-request
