@@ -33,6 +33,6 @@ if [ "$TAURI" = "1" ]; then
     libxdo-dev libssl-dev patchelf
 fi
 if [ "$GPUI" = "1" ]; then
-  sudo apt-get install -y libfontconfig-dev libfreetype-dev libxkbcommon-dev \
+  sudo apt-get install -y libfontconfig1-dev libfreetype-dev libxkbcommon-dev \
     libxkbcommon-x11-dev libxcb1-dev
 fi

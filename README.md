@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/bold97/corvid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/bold97/corvid/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/codeql.yml)
+[![GPUI](https://github.com/bold97/corvid/actions/workflows/gpui.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/gpui.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/bold97/corvid/badge)](https://securityscorecards.dev/viewer/?uri=github.com/bold97/corvid)
 
 A clean-room, cross-platform desktop email client with a Rust mail core and three frontends:
@@ -25,7 +26,7 @@ text before the reader sees it. A synthetic mailbox is seeded into SQLite on fir
 cargo run --manifest-path apps/corvid-gpui/Cargo.toml
 ```
 
-Linux additionally needs `libfontconfig-dev libfreetype-dev libxkbcommon-dev
+Linux additionally needs `libfontconfig1-dev libfreetype-dev libxkbcommon-dev
 libxkbcommon-x11-dev libxcb1-dev`; X11 and Wayland backends are both built. Compose, search, IMAP
 sync, attachments, and packaging are not wired in this shell yet, and the buttons say so instead
 of pretending to send.
