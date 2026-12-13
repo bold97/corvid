@@ -47,15 +47,17 @@ zh-Hans/en locale pass is still pending._
 ## Releases
 
 Pushing a `v*` tag (for example `v0.1.0`) builds the Tauri bundles on Linux, Windows, and macOS and
-publishes a GitHub Release with generated notes and `SHA256SUMS.txt`. To run it manually, use
-Actions -> **Release** -> Run workflow, or:
+creates a **draft** GitHub Release with generated notes and `SHA256SUMS.txt`. Review and publish
+the draft after the legal/signing gates. To run it manually, use Actions -> **Release** -> Run
+workflow, or:
 
 ```bash
 gh workflow run release.yml -f version=0.1.0 -f draft=true -f prerelease=true
 ```
 
 The version must match `apps/corvid-tauri/tauri.conf.json`. Builds are unsigned until the signing
-gates in [docs/RELEASE.md](docs/RELEASE.md) are complete.
+gates in [docs/RELEASE.md](docs/RELEASE.md) are complete. Set `draft=false` only when you intend to
+publish directly.
 
 ## Status
 
