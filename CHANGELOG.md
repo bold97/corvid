@@ -221,6 +221,12 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- Tauri + web UI: added `apps/corvid-tauri`, a standalone Tauri 2 host with a static HTML/CSS/JS
+  frontend and Rust commands over the existing core crates. The UI defaults to light, follows a
+  QQ-Mail-like list → full-message layout, and wires accounts/folders, message list, FTS search,
+  reading with sanitized text/links, read/unread, star, soft delete, and saving a draft. The
+  webview never owns credentials or SQLite. IMAP sync, send, attachments, settings, and account
+  management are next. A dedicated Tauri/WebKit CI job builds Ubuntu, Windows, and macOS.
 - Visual refresh: an original Corvid theme for light and dark with layered neutral surfaces, a
   teal accent, rounded controls, comfortable spacing, and larger readable type. The top bar has a
   brand mark and a pill search field; the sidebar leads with a filled Compose button and compact

@@ -62,6 +62,13 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 - 🔄 Empty/error states; loading/offline next; full keyboard coverage and focus order.
 - ✅ `tools/dev/screenshot.sh --matrix` captures the main window at 100/125/150/200% DPI in light and dark, plus the composer at 100%; the zh/en locale pass is pending.
 
+## M3b — Tauri + web frontend
+
+- 🔄 Tauri 2 host (`apps/corvid-tauri`) with a static web UI: light default, dark toggle, sidebar, list → full-message reader, search, and a docked composer.
+- ✅ Rust commands: bootstrap/accounts/folders, folder messages, FTS search, read (sanitized text and links), read/unread, star, soft delete, and save draft.
+- 📋 IMAP sync/watch, SMTP send, attachment save, account/settings management, and packaging in the Tauri shell.
+- 📋 Screenshot matrix for the web UI at 100/125/150/200% DPI, light/dark, zh/en.
+
 ## M4 — Read, compose, attachments
 
 - ✅ HTML mail: `ammonia` allowlist sanitization (no scripts/forms/frames/media), http/https/mailto links only, remote content reported and stripped; sanitized text and a non-clickable link list rendered in the reader.
@@ -101,7 +108,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - 🔄 `tools/dev/package-linux.sh` builds a Linux archive with a SHA-256 checksum; Windows/macOS installers, signing, and notarization are pending.
 - 📋 Platform modules for tray, notifications, keychain, default client.
-- 🔄 CI matrix (Windows/Linux/macOS), CodeQL, dependency review, OpenSSF Scorecard, cargo-audit, and Dependabot are configured; `main` requires a pull request and the checks. Signing/notarization and the release pipeline remain.
+- 🔄 CI matrix (Windows/Linux/macOS), a Tauri/WebKit build job, CodeQL, dependency review, OpenSSF Scorecard, cargo-audit, and Dependabot are configured; `main` requires a pull request and the checks. Signing/notarization and the release pipeline remain.
 
 ## M9 — Public release
 

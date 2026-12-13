@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Corvid 邮件</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body data-theme="light">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">C</span>
+          <span class="brand-text">Corvid<span class="brand-sub">邮件</span></span>
+        </div>
+        <label class="searchbox" for="search-input">
+          <span class="search-icon" id="search-icon"></span>
+          <input id="search-input" type="search" placeholder="搜索邮件、发件人或主题" autocomplete="off" />
+          <span class="search-hint">/</span>
+        </label>
+        <div class="topbar-right">
+          <button class="icon-btn" id="theme-toggle" title="切换主题"></button>
+          <div class="account-chip" id="account-chip">
+            <span class="avatar" id="account-avatar">D</span>
+            <span class="account-meta">
+              <span class="account-name" id="account-name">demo@example.test</span>
+              <span class="account-sub" id="account-sub">本地邮件库</span>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar">
+          <button class="compose-btn" id="compose-btn">
+            <span class="compose-icon" id="compose-icon"></span>
+            <span>写信</span>
+          </button>
+          <button class="account-switch" id="account-switch">
+            <span class="avatar small" id="switch-avatar">D</span>
+            <span class="switch-meta">
+              <span id="switch-name">demo@example.test</span>
+              <span class="switch-sub">切换账户</span>
+            </span>
+            <span class="switch-chevron" id="switch-chevron"></span>
+          </button>
+          <nav class="folders" id="folders" aria-label="文件夹"></nav>
+          <div class="sidebar-bottom">
+            <button class="sidebar-link" id="settings-btn">设置</button>
+            <div class="storage-note">本地存储 · 无遥测</div>
+          </div>
+        </aside>
+        <main class="main" id="main"></main>
+      </div>
+
+      <footer class="statusbar">
+        <span id="status">正在载入邮件库…</span>
+        <span class="status-right">Corvid · Rust + Tauri</span>
+      </footer>
+    </div>
+
+    <section class="compose-panel hidden" id="compose-panel" aria-label="写邮件">
+      <header class="compose-head">
+        <span>新邮件</span>
+        <button class="icon-btn" id="compose-close" title="关闭">×</button>
+      </header>
+      <div class="compose-fields">
+        <label>收件人<input id="compose-to" placeholder="name@example.com" autocomplete="off" /></label>
+        <label>抄送<input id="compose-cc" placeholder="可选" autocomplete="off" /></label>
+        <label>主题<input id="compose-subject" placeholder="邮件主题" autocomplete="off" /></label>
+      </div>
+      <textarea id="compose-body" placeholder="写点什么…"></textarea>
+      <footer class="compose-foot">
+        <button class="primary" id="compose-send" title="SMTP 发送将在下一版接入">发送</button>
+        <button id="compose-draft">存草稿</button>
+        <span class="compose-note" id="compose-status"></span>
+      </footer>
+    </section>
+
+    <div class="toast hidden" id="toast" role="status"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

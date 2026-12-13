@@ -41,9 +41,8 @@ fn main() -> eframe::Result<()> {
         .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"));
     // Screenshot hook: force a theme; the View menu can change it at runtime.
     let theme = match std::env::var("CORVID_THEME").as_deref() {
-        Ok("light") => Some(egui::ThemePreference::Light),
         Ok("dark") => Some(egui::ThemePreference::Dark),
-        _ => None,
+        _ => Some(egui::ThemePreference::Light),
     };
     let no_persist = std::env::var_os("CORVID_NO_PERSIST").is_some();
     let options = eframe::NativeOptions {

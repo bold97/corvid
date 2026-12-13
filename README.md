@@ -4,8 +4,9 @@
 [![CodeQL](https://github.com/bold97/corvid/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/bold97/corvid/badge)](https://securityscorecards.dev/viewer/?uri=github.com/bold97/corvid)
 
-A clean-room, cross-platform desktop email client in Rust + egui, built for people who want a
-familiar three-pane mail workflow without a proprietary client.
+A clean-room, cross-platform desktop email client with a Rust mail core and two frontends: an
+egui desktop shell and a new Tauri + web UI. It is built for people who want a familiar mail
+workflow without a proprietary client.
 
 > **Working name.** "Corvid" is a codename. Run a trademark search before any public release.
 > The project is not affiliated with Foxmail, Tencent, or any other mail client.
@@ -18,6 +19,29 @@ is in [`docs/screenshots/`](docs/screenshots/); a zh-Hans/en locale pass is stil
 ![Corvid docked composer](docs/screenshots/compose-100-dark.png)
 
 _The composer opens as a resizable panel docked to the bottom-right; the mailbox stays visible._
+
+## Tauri + web UI (new)
+
+![Tauri list](docs/screenshots/tauri-list-light.png)
+
+![Tauri reader](docs/screenshots/tauri-reader-light.png)
+
+The new frontend lives in [`apps/corvid-tauri`](apps/corvid-tauri): a Tauri host with a static
+HTML/CSS/JS UI and Rust commands backed by the same `corvid-core-*` crates. It defaults to the
+light theme (a dark theme is one click away) and follows a denser list → full message layout.
+
+Wired today: accounts/folders, message list, FTS search, reading, read/unread, star, soft delete,
+and saving a draft. IMAP sync, sending, attachments, settings, and multi-account management are
+the next Rust commands. The webview never owns credentials or SQLite; HTML bodies arrive as
+sanitized text and links.
+
+```bash
+cd apps/corvid-tauri
+cargo run -- --demo        # requires WebKitGTK on Linux
+```
+
+Linux needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`,
+and `patchelf` in addition to the egui build packages.
 
 ## Status
 
@@ -69,7 +93,8 @@ evidence. See [ROADMAP.md](ROADMAP.md) M0 and [docs/CLEANROOM.md](docs/CLEANROOM
 
 - Cross-platform: Windows, macOS, Linux from one codebase, with small platform modules where
   needed.
-- Native egui shell; HTML mail is rendered through a sandboxed webview in a later milestone.
+- egui shell and a Tauri + web shell over one Rust mail core; HTML mail is rendered as sanitized
+  text for now, with a sandboxed rich-text view later.
 - IMAP/SMTP/POP3, MIME, local EML/Maildir + SQLite, full-text search, rules, contacts.
 - Clean room: only public standards, public docs, and black-box observation of a licensed
   reference client. No code, assets, text, or private data formats from Foxmail.

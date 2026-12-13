@@ -18,6 +18,8 @@ Corvid is pre-alpha. This checklist describes the gates for a signed public rele
       handshakes (ignored tests, run manually with credentials).
 - [x] `cargo audit` runs in CI; `cargo deny check` is still pending.
 - [ ] Fuzz the MIME parser and the HTML sanitizer corpus.
+- [ ] Tauri/WebKit build passes on Windows, macOS, and Linux; install
+      `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf` on Linux.
 - [ ] Windows, macOS, and Linux CI builds pass; manual smoke on each.
 
 ## 3. Screenshots and docs
