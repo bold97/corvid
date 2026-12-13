@@ -6,7 +6,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - 🔄 Study workspace, evidence log, and spec template exist.
 - 🔄 First 10 behavior specs drafted; study evidence still to fill.
-- 🔄 Legal/branding review checklist drafted (`docs/LEGAL-REVIEW.md`); trademark search, license audit, and lawyer sign-off pending.
+- 🔄 Legal/branding review checklist drafted (`docs/LEGAL-REVIEW.md`); fresh-context public-tree AI audit CLEAN WITH NOTES (`docs/CLEANROOM-AUDIT.md`); human clean-room audit, trademark search, license audit, and lawyer sign-off pending.
 - ✅ Local mail lab: Mailpit (SMTP) and a rootless real Dovecot (IMAP) run; GreenMail via Docker remains optional.
 
 ## M1 — Core MIME and storage

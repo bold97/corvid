@@ -1,6 +1,6 @@
 # Behavior: SEND-001 — Compose and send
 
-Status: draft (study needed)
+Status: draft (study needed; autosave/crash recovery and the offline outbox are not implemented)
 Standards: RFC 5322, RFC 2045-2049, RFC 5321, RFC 6409 (submission), RFC 7628 (OAUTHBEARER)
 Study evidence: `study/send-001/` (private)
 
@@ -17,8 +17,10 @@ clear result, including offline and failure cases.
    flagged before send.
 3. Send uses the account's SMTP settings: implicit TLS or STARTTLS, AUTH (password/app password/
    OAuth2), and a clear error for each failure.
-4. Drafts autosave locally; closing the window keeps the draft; a crash does not lose it.
+4. Drafts will autosave locally; closing the window keeps the draft; a crash does not lose it.
+   **Not implemented:** the current UI has a manual Save draft; the fields stay in memory only.
 5. Offline: the message goes to an outbox queue with a visible state; it sends on reconnect.
+   **Not implemented:** send requires a working SMTP connection.
 6. Sent copy: the account's Sent folder gets a copy via IMAP APPEND (or the provider's behavior);
    failure to save the copy is reported separately from send success.
 7. HTML generation is a safe subset: no script, no remote content, no tracking; plain-text

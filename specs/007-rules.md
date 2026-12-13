@@ -1,6 +1,6 @@
 # Behavior: RULE-001 — Rules and filters
 
-Status: draft (study needed)
+Status: draft (study needed; only substring match plus move/read/flag actions are implemented)
 Standards: none (local behavior)
 Study evidence: `study/rule-001/` (private)
 
@@ -14,7 +14,8 @@ then move, mark, delete, forward, or notify — in a predictable order, without 
 1. The rules list shows order, enabled state, match summary, and action summary.
 2. Match fields: from, to/cc, subject, header name/value, body text (optional), size, has
    attachment, folder/account.
-3. Actions: move to folder, mark read/starred, add label, delete, forward, notify, stop processing.
+3. Actions: move to folder, mark read/starred, delete, forward, notify, stop processing. Corvid has
+   folders, not labels, so no label action is planned for the MVP.
 4. Rules run in order; a "stop" action ends evaluation; a rule cannot trigger itself into a loop.
 5. User regexes are bounded (length/time); a catastrophic pattern is rejected with a reason.
 6. A dry-run shows which existing messages would match, without changing them.

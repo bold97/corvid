@@ -1,12 +1,8 @@
 # Build output
 /target/
 
-# Private study material: never commit the reference client, screenshots, captures, or notes.
-/.study/
-/study/
-/screenshots/
-/capture/
-/checks/
+# Private study material must live outside this repository (~/corvid-study). Do not ignore
+# in-repo study paths: an accidental capture should show up in git status.
 
 # Agents' git worktrees and personal settings
 /.claude/worktrees/

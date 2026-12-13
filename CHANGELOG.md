@@ -221,6 +221,11 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- Clean-room audit: an independent fresh-context AI review of the public tree and shell
+  screenshots returned CLEAN WITH NOTES (no copied Gmail/Google expression; process and
+  documentation notes fixed). Recorded in `docs/CLEANROOM-AUDIT.md`; human clean-room and legal
+  review remain pending. Draft specs 004/007 now mark unimplemented autosave/outbox/labels/regex,
+  spec 011 uses the current screenshot names, and in-repo study paths are no longer gitignored.
 - Privacy and security docs: added a draft privacy policy (`docs/PRIVACY.md`) covering local
   storage, OS keychain credentials, network destinations, HTML/remote-content handling, deletion,
   and the absence of telemetry. Corrected `SECURITY.md` so it no longer claims signing, an

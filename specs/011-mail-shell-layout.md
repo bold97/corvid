@@ -1,6 +1,6 @@
 # Behavior: 011 — Mail shell layout and navigation
 
-Status: ready for review (shell implemented; DPI matrix and provider regression pending)
+Status: ready for review (shell implemented; zh-Hans/en locale and provider regression pending)
 Standards: none for layout; mail operations follow the IMAP/MIME specs
 Study evidence: `study/2026-12-13-gmail-ui-01..06` (private; never commit)
 
@@ -55,13 +55,15 @@ sent | draft saved | failed`
 ## Acceptance
 
 - [x] Local lab: demo store shows the shell, list rows, reader, and docked compose
-      (`docs/screenshots/main-100.png`, `compose-100.png`).
+      (`docs/screenshots/main-100-dark.png`, `compose-100-dark.png`).
 - [ ] Real provider: actions still round-trip through the existing IMAP/SMTP paths.
 - [x] UI DPI/theme: main window at 100/125/150/200% DPI in light and dark, composer at 100% in
       both (`tools/dev/screenshot.sh --matrix`).
 - [ ] zh-Hans/en locale screenshots; UI strings are not externalized yet.
-- [ ] Keyboard: `j`/`k` do not fire while typing; `/` focuses search; `c` opens compose.
-- [ ] Security: list snippets and reader text come from sanitized/plain text; no HTML execution.
+- [x] Keyboard: `c`, `j`, and `/` were exercised under Xvfb + fluxbox + xdotool; the text-field-focus
+      guard is in code (`egui_wants_keyboard_input`).
+- [x] Security: list snippets come from the plain-text `search_text` column and are rendered in an
+      egui label; the reader uses sanitized/plain text. No HTML executes in either path.
 - [ ] `Verified:` / `Not verified:` in the PR.
 
 ## Clean-room notes

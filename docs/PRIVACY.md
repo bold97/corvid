@@ -64,5 +64,6 @@ policy will be published with the source repository. Contact: `<add project cont
 ## Third-party components
 
 Corvid is GPL-3.0-or-later and bundles open-source dependencies under their own licenses; see
-`LICENSE` and `ATTRIBUTION.md`. The Gmail interface study used public documentation only; no
-Google account data or assets are part of the application.
+`LICENSE` and `ATTRIBUTION.md`. The Gmail interface study used public documentation and official
+marketing images for generic layout patterns; no Google account data, assets, or copied
+expression are part of the application.

@@ -65,6 +65,9 @@ capture() {
   pnm="target/screenshot-${label}-${theme}-${compose}.pnm"
 
   echo "Capturing $name (${width}x${height}, dpi $dpi)..."
+  # Fresh demo data per capture: every shot seeds the same four fixtures and the status bar is
+  # identical.
+  rm -rf target/screenshot-data
   xvfb-run -a -s "-screen 0 ${width}x${height}x24 -dpi ${dpi}" bash -c "
     WINIT_X11_SCALE_FACTOR=$scale \
     CORVID_NO_PERSIST=1 \

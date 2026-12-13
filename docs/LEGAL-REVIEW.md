@@ -12,7 +12,10 @@ affiliated with Foxmail, Tencent, or any other mail client.
 - [ ] Specs contain observable behavior only: no source, strings, assets, icons, sounds, private
       formats, or decompiled material from the reference client.
 - [ ] No disassembly, decompilation, debugger attachment, patching, or license/DRM bypass was used.
-- [ ] A fresh-context reviewer audited the specs against the study log.
+- [x] An independent fresh-context AI reviewer audited the public tree and screenshots on
+      2026-12-13 at commit `99e74cf`: CLEAN WITH NOTES. See `docs/CLEANROOM-AUDIT.md`. It did not
+      review the private study log and is not a legal opinion.
+- [ ] A human independent reviewer audits the specs against the private study log.
 - [ ] Dependency licenses are compatible with GPL-3.0-or-later; `ATTRIBUTION.md` is current.
 - [ ] No code, text, or assets were copied from another mail client.
 
@@ -65,7 +68,8 @@ affiliated with Foxmail, Tencent, or any other mail client.
 
 | Area | Reviewer | Date | Result |
 |---|---|---|---|
-| Clean room |  |  | pending |
+| Fresh-context AI audit | independent AI reviewer | 2026-12-13 | CLEAN WITH NOTES (`docs/CLEANROOM-AUDIT.md`; not legal) |
+| Clean room (human) |  |  | pending |
 | Trademark |  |  | pending |
 | Copyright/licenses |  |  | pending |
 | Privacy |  |  | pending |
@@ -77,5 +81,6 @@ affiliated with Foxmail, Tencent, or any other mail client.
   test accounts; until then the specs are drafts (see `ROADMAP.md` M0).
 - No trademark search has been run.
 - No lawyer has reviewed this checklist.
-- The Gmail public-UI study and the shell implementation were done in one session; a
-  fresh-context clean-room audit should re-check the spec and UI for copied expression.
+- The Gmail public-UI study and the shell implementation were done in one session. The
+  fresh-context AI audit found no copied expression, but a human clean-room audit of the specs
+  against the private study log is still required.

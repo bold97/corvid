@@ -72,6 +72,9 @@ evidence. See [ROADMAP.md](ROADMAP.md) M0 and [docs/CLEANROOM.md](docs/CLEANROOM
 
 Read [docs/CLEANROOM.md](docs/CLEANROOM.md). The build agent must never open the private study
 workspace. The study agent writes sanitized specs only. If you contribute, follow the same rule.
+An independent public-tree AI audit is recorded in
+[docs/CLEANROOM-AUDIT.md](docs/CLEANROOM-AUDIT.md); human clean-room and legal review remain
+required.
 
 ## Build
 
