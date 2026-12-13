@@ -11,7 +11,7 @@ repository = "https://github.com/bold97/corvid"
 
 [workspace.dependencies]
 eframe = "0.37"
-egui = "0.37"
+egui = "0.38"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
