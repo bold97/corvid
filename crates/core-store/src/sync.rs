@@ -357,19 +357,19 @@ pub fn sync_folder(
 
     // The QRESYNC SELECT response already lists expunges and flag changes since the saved
     // mod-sequence; no full UID or flag scan is needed.
-    if let Some(info) = qresync.as_ref() {
-        if !resynced {
-            if info.vanished_overflow {
-                let present = client.search_all_uids()?;
-                report.expunged += store.retain_server_uids(account_id, folder_id, &present)?;
-            } else if !info.vanished.is_empty() {
-                report.expunged +=
-                    store.delete_messages_by_uid(account_id, folder_id, &info.vanished)?;
-            }
-            for (uid, flags) in &info.flag_updates {
-                if store.set_flags_for_uid(account_id, folder_id, *uid, flags)? {
-                    report.flags_synced += 1;
-                }
+    if let Some(info) = qresync.as_ref()
+        && !resynced
+    {
+        if info.vanished_overflow {
+            let present = client.search_all_uids()?;
+            report.expunged += store.retain_server_uids(account_id, folder_id, &present)?;
+        } else if !info.vanished.is_empty() {
+            report.expunged +=
+                store.delete_messages_by_uid(account_id, folder_id, &info.vanished)?;
+        }
+        for (uid, flags) in &info.flag_updates {
+            if store.set_flags_for_uid(account_id, folder_id, *uid, flags)? {
+                report.flags_synced += 1;
             }
         }
     }

@@ -27,18 +27,17 @@ fn search_uids(messages: &[(u32, Vec<u8>)], command: &str) -> Vec<u32> {
     if tokens.get(2) == Some(&"ALL") {
         return messages.iter().map(|(uid, _)| *uid).collect();
     }
-    if tokens.get(2) == Some(&"UID") {
-        if let Some(start) = tokens
+    if tokens.get(2) == Some(&"UID")
+        && let Some(start) = tokens
             .get(3)
             .and_then(|range| range.split(':').next())
             .and_then(|value| value.parse::<u32>().ok())
-        {
-            return messages
-                .iter()
-                .map(|(uid, _)| *uid)
-                .filter(|uid| *uid >= start)
-                .collect();
-        }
+    {
+        return messages
+            .iter()
+            .map(|(uid, _)| *uid)
+            .filter(|uid| *uid >= start)
+            .collect();
     }
     Vec::new()
 }

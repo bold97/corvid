@@ -52,10 +52,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-cargo-
       - name: Linux build libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
-            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libdbus-1-dev
+        run: bash tools/dev/apt-ci.sh
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -94,10 +91,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-cargo-
       - name: Linux build libraries
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
-            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libdbus-1-dev
+        run: bash tools/dev/apt-ci.sh
       - name: Build
         run: cargo build --workspace
       - name: Tests
