@@ -34,7 +34,8 @@ reader toggles both, updating the local store immediately and sending `UID STORE
 background when a saved password is available. **Delete** asks for confirmation, hides the local
 message (soft delete; list, search, and reader stop showing it), and marks the server copy
 `\Deleted` without `EXPUNGE`. The status bar offers **Undo delete**, which restores the local row
-and removes `\Deleted` again; a purge API exists, and automatic Trash cleanup is later.
+and removes `\Deleted` again; File → **Empty deleted messages...** permanently purges the hidden
+rows for the selected account. Automatic Trash cleanup is later.
 **Move...** moves a message to another local/server folder, using the IMAP MOVE extension or a
 COPY + `\Deleted` + `UID EXPUNGE` fallback. Rules can file incoming mail into a folder and/or
 mark it read or flagged as it is fetched (File → Rules...). HTML mail is sanitized to a safe

@@ -155,8 +155,8 @@ Rules:
 - Deleting a message soft-deletes the local row (`deleted_at`; list, search, and reader hide it)
   and marks the server copy `\Deleted` with `UID STORE` when possible; `EXPUNGE` is deliberately
   not sent, so the delete is reversible on the server and cannot remove other clients' messages.
-  **Undo delete** restores the row and removes `\Deleted`; a purge API permanently removes hidden
-  rows.
+  **Undo delete** restores the row and removes `\Deleted`; File → **Empty deleted messages...**
+  permanently purges hidden rows for the account.
 - Moving a message prefers the MOVE extension; the fallback is COPY, `\Deleted`, and
   `UID EXPUNGE` only with UIDPLUS (never a mailbox-wide EXPUNGE). The local source row is deleted
   after a successful move and the destination fetches it on its next sync.

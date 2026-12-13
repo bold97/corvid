@@ -214,6 +214,7 @@ struct CorvidApp {
     folder_receiver: Option<mpsc::Receiver<Result<String, String>>>,
     delete_receiver: Option<mpsc::Receiver<Result<String, String>>>,
     pending_delete: Option<i64>,
+    purge_confirm: bool,
     last_deleted: Option<DeletedMessage>,
     move_receiver: Option<mpsc::Receiver<Result<String, String>>>,
     move_dialog_open: bool,
@@ -293,6 +294,7 @@ impl CorvidApp {
             folder_receiver: None,
             delete_receiver: None,
             pending_delete: None,
+            purge_confirm: false,
             last_deleted: None,
             move_receiver: None,
             move_dialog_open: false,
@@ -1638,6 +1640,27 @@ impl CorvidApp {
         }
     }
 
+    fn empty_deleted_messages(&mut self) {
+        let Some(account_id) = self.current_account().map(|account| account.id) else {
+            self.status = "Add an account before emptying deleted messages.".to_owned();
+            return;
+        };
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        match store.purge_deleted_messages(Some(account_id)) {
+            Ok(count) => {
+                self.last_deleted = None;
+                self.status =
+                    format!("Permanently removed {count} deleted message(s) for this account.");
+                self.refresh();
+            }
+            Err(error) => {
+                self.status = format!("Could not empty deleted messages: {error}");
+            }
+        }
+    }
+
     fn move_message_to(&mut self, message_id: i64, target_folder_id: i64) {
         if self.move_receiver.is_some() {
             self.status = "A move is already running.".to_owned();
@@ -2392,6 +2415,10 @@ impl eframe::App for CorvidApp {
                         self.import_open = true;
                         ui.close();
                     }
+                    if ui.button("Empty deleted messages...").clicked() {
+                        self.purge_confirm = true;
+                        ui.close();
+                    }
                     ui.separator();
                     if ui.button("Quit").clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -2980,6 +3007,36 @@ impl eframe::App for CorvidApp {
                 self.delete_message(id);
             } else if cancel || !open {
                 self.pending_delete = None;
+            }
+        }
+
+        if self.purge_confirm {
+            let mut open = true;
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new("Empty deleted messages?")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ui.ctx(), |ui| {
+                    ui.label(
+                        "Permanently remove every deleted message for the selected account? \
+                         This cannot be undone.",
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.button("Empty").clicked() {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            if confirm {
+                self.purge_confirm = false;
+                self.empty_deleted_messages();
+            } else if cancel || !open {
+                self.purge_confirm = false;
             }
         }
 

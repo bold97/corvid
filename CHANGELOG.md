@@ -200,9 +200,9 @@ Each release's notes come from its section here.
 - Soft delete and undo: `messages.deleted_at` hides a deleted message from folder lists, search,
   and the reader without removing its EML or row. **Delete** now soft-deletes and marks the
   server copy `\Deleted`; the status bar offers **Undo delete**, which restores the row and
-  removes `\Deleted` on the server. `Store::purge_deleted_messages` permanently removes hidden
-  rows (the UI purge action and automatic Trash cleanup are still pending). Existing stores gain
-  the column by migration.
+  removes `\Deleted` on the server. File → **Empty deleted messages...** asks for confirmation and
+  calls `Store::purge_deleted_messages` for the selected account (automatic Trash cleanup is still
+  pending). Existing stores gain the column by migration.
 - Multi-account store test: two accounts with the same folder names and message IDs stay
   isolated; messages, folders, and search results never leak across accounts.
 - HTML sanitizer corpus: 22 malicious payloads (scripts, event handlers, `javascript:`/`data:`
