@@ -205,9 +205,12 @@ Each release's notes come from its section here.
   pending). Existing stores gain the column by migration.
 - Multi-account store test: two accounts with the same folder names and message IDs stay
   isolated; messages, folders, and search results never leak across accounts.
-- HTML sanitizer corpus: 22 malicious payloads (scripts, event handlers, `javascript:`/`data:`
-  URLs, forms, frames, media, CSS injection, encoded schemes) assert the sanitizer removes
-  forbidden tags/attributes and keeps only safe links.
+- HTML sanitizer corpus and generated fuzz: 22 malicious payloads (scripts, event handlers,
+  `javascript:`/`data:` URLs, forms, frames, media, CSS injection, encoded schemes) assert the
+  sanitizer removes forbidden tags/attributes and keeps only safe links. A deterministic,
+  bounded test also generates 400 malformed documents from tag/attribute fragments (broken
+  quoting, entities, NUL bytes, Unicode) and checks every raw output tag; it is not
+  coverage-guided fuzzing.
 - CONDSTORE/QRESYNC: `folder_sync` stores `highest_modseq`. The first sync records it with
   `SELECT (CONDSTORE)`; later syncs `ENABLE QRESYNC` and select from the saved
   `(UIDVALIDITY, modseq)`, removing `VANISHED` UIDs and applying changed flags from the SELECT

@@ -511,6 +511,112 @@ mod tests {
         }
     }
 
+    /// Raw `<...>` fragments in sanitized output, lowercased. Entity-escaped text is not a tag.
+    fn raw_tags(html: &str) -> Vec<String> {
+        let mut tags = Vec::new();
+        let mut rest = html;
+        while let Some(start) = rest.find('<') {
+            let after = &rest[start..];
+            let Some(end) = after.find('>') else {
+                tags.push(after.to_ascii_lowercase());
+                break;
+            };
+            tags.push(after[..=end].to_ascii_lowercase());
+            rest = &after[end + 1..];
+        }
+        tags
+    }
+
+    #[test]
+    fn sanitizer_survives_generated_hostile_markup() {
+        // A deterministic, bounded fuzz over tag/attribute fragments. It is not a coverage-guided
+        // fuzzer, but it exercises malformed nesting, broken quotes, entities, NUL bytes, and
+        // Unicode on every test run without adding a toolchain dependency.
+        const PIECES: &[&str] = &[
+            "<script>",
+            "</script>",
+            "<img src=x onerror=alert(1)>",
+            "<a href=\"javascript:alert(1)\">",
+            "</a>",
+            "<iframe src=\"https://evil.test\">",
+            "</iframe>",
+            "<svg onload=alert(1)>",
+            "<math><mi xlink:href=\"data:text/html,x\">",
+            "</math>",
+            "<!--",
+            "-->",
+            "<p>",
+            "</p>",
+            "<div style=\"background:url(https://evil.test/x)\">",
+            "</div>",
+            "<style>@import 'x';</style>",
+            "&#x3c;script&#x3e;",
+            "&lt;img src=x onerror=alert(1)&gt;",
+            "http://ok.example/",
+            "<",
+            ">",
+            "\"",
+            "'",
+            "=",
+            " ",
+            "alert(1)",
+            "\u{0}",
+            "报告 & <b>",
+            "<a href=\"mailto:x@example.test\">",
+        ];
+        let mut seed = 0x5eed_1234_u64;
+        for _ in 0..400 {
+            let mut payload = String::new();
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let pieces = (seed % 24 + 4) as usize;
+            for _ in 0..pieces {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                payload.push_str(PIECES[(seed as usize) % PIECES.len()]);
+            }
+            let sanitized = sanitize_html(&payload);
+            // Escaped text such as `&lt;img onerror=...&gt;` is inert; only raw tags can execute.
+            for tag in raw_tags(&sanitized.html) {
+                for forbidden in [
+                    "<script",
+                    "<iframe",
+                    "<svg",
+                    "<math",
+                    "<style",
+                    "<img",
+                    "<object",
+                    "<embed",
+                    "<form",
+                    "onerror",
+                    "onload",
+                    "onclick",
+                    "href=\"javascript:",
+                    "href=\"data:",
+                    "href=\"vbscript:",
+                ] {
+                    assert!(
+                        !tag.contains(forbidden),
+                        "{forbidden} survived in tag {tag} from {payload:?}: {}",
+                        sanitized.html
+                    );
+                }
+            }
+            assert!(
+                sanitized
+                    .links
+                    .iter()
+                    .all(|link| link.starts_with("http://")
+                        || link.starts_with("https://")
+                        || link.starts_with("mailto:")),
+                "unsafe link in {payload:?}: {:?}",
+                sanitized.links
+            );
+        }
+    }
+
     #[test]
     fn keeps_a_plain_name() {
         assert_eq!(safe_file_name("notes.txt"), "notes.txt");

@@ -63,7 +63,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 ## M4 — Read, compose, attachments
 
 - ✅ HTML mail: `ammonia` allowlist sanitization (no scripts/forms/frames/media), http/https/mailto links only, remote content reported and stripped; sanitized text and a non-clickable link list rendered in the reader.
-- 🔄 Sanitizer attack corpus (22 payloads) passes; `cargo-fuzz` and richer rendering (emphasis, lists) in egui remain.
+- 🔄 Sanitizer attack corpus (22 payloads) and a deterministic generated-markup fuzz pass; coverage-guided `cargo-fuzz` and richer rendering (emphasis, lists) in egui remain.
 - ✅ Compose window builds a real EML, saves drafts, and sends through SMTP with a Sent copy.
 - ✅ Attachments: `multipart/mixed` with base64 parts, extension-based content type, RFC 2231 names for non-ASCII files, header-injection checks, and a UI path list capped at 10 MiB per file / 25 MiB total.
 - ✅ Save attachments: the reader shows a target folder and a Save button per attachment; `core-security` sanitizes the MIME name and never overwrites.
@@ -90,7 +90,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - ✅ Attachment save policy: both path separators stripped, control/Windows-reserved characters neutralized, device names prefixed, long names truncated, collisions suffixed, `create_new` never follows a symlink or overwrites, mode 0600 on Unix.
 - ✅ HTML sanitizer: tag/attribute allowlist, safe URL schemes, scripts/event handlers/forms/frames/media removed, remote/embedded content reported; text and link extraction tested.
-- 🔄 Sanitizer attack corpus passes; fuzzing and tracking-pixel reporting pending.
+- 🔄 Sanitizer attack corpus and generated-markup fuzz test pass; coverage-guided fuzzing, MIME fuzzing, and tracking-pixel reporting pending.
 - 📋 Header/SMTP injection, TLS failure, token storage, archive checks.
 - 📋 Fuzzing; dependency audit; SBOM.
 - 📋 Threat model and security review.
