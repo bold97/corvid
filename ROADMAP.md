@@ -54,11 +54,12 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 ## M3 — egui shell
 
-- 🔄 Three-pane window wired to `core-store`: accounts, folders, message list, parsed EML reader.
+- ✅ Shell wired to `core-store`: sidebar with a primary Compose action plus accounts/folders, a top search bar, list rows with sender/subject/snippet/date and a flag control, and a reader action header.
 - ✅ Add account & sync dialog (TLS choice, app password, background sync).
-- ✅ Menu bar, toolbar, status bar; keyboard navigation is partial.
-- 🔄 Empty/error states; loading/offline next.
-- 🔄 `tools/dev/screenshot.sh` captures the 100% DPI dark window under Xvfb; the 125/150/200% DPI, light/dark, zh/en matrix is pending.
+- ✅ Menu bar, list toolbar, status bar; shortcut subset `j`/`k`, `o`/Enter, `c`, `r`, `f`, `/`, `?` active when no text field is focused.
+- ✅ Composer: resizable panel anchored bottom-right; fields stay in memory when closed.
+- 🔄 Empty/error states; loading/offline next; full keyboard coverage and focus order.
+- 🔄 `tools/dev/screenshot.sh` captures the 100% DPI dark main window and `--compose`; the 125/150/200% DPI, light/dark, zh/en matrix is pending.
 
 ## M4 — Read, compose, attachments
 

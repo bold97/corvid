@@ -11,6 +11,10 @@ familiar three-pane mail workflow without a proprietary client.
 _The demo store with a Chinese GBK message selected; one 100% DPI/dark capture. The full
 DPI/theme/locale screenshot matrix is on the release checklist._
 
+![Corvid docked composer](docs/screenshots/compose-100.png)
+
+_The composer opens as a resizable panel docked to the bottom-right; the mailbox stays visible._
+
 ## Status
 
 Pre-alpha. Multiple accounts are supported: click an account in the left pane to switch; compose,
@@ -37,7 +41,11 @@ message (soft delete; list, search, and reader stop showing it), and marks the s
 and removes `\Deleted` again; File → **Empty deleted messages...** permanently purges the hidden
 rows for the selected account. Automatic Trash cleanup is later.
 **Move...** moves a message to another local/server folder, using the IMAP MOVE extension or a
-COPY + `\Deleted` + `UID EXPUNGE` fallback. Rules can file incoming mail into a folder and/or
+COPY + `\Deleted` + `UID EXPUNGE` fallback. The shell has a left mailbox pane with a primary
+**Compose** action, a top search bar, list rows with sender/subject/snippet/date, a reader action
+header, and a bottom-right docked composer. With no text field focused: `j`/`k` select the next or
+previous message, `o`/Enter opens the first one, `c` composes, `r` replies, `f` forwards, `/`
+focuses search, and `?` lists the shortcuts. Rules can file incoming mail into a folder and/or
 mark it read or flagged as it is fetched (File → Rules...). HTML mail is sanitized to a safe
 subset and shown as text; scripts, forms, frames, images/media, and remote content are blocked,
 and links are listed but never opened automatically. OAuth2 accounts can use **Authorize in

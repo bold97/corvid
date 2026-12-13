@@ -218,6 +218,13 @@ Each release's notes come from its section here.
   falls back to a full UID-list compare. `SyncReport::qresync` reports which path ran. The fake
   server covers vanished/changed flags, and the real Dovecot 2.4 lab confirms QRESYNC is accepted
   and the mod-sequence is persisted.
+- Shell layout: the mailbox sidebar now leads with a primary **Compose** action; the top bar holds
+  the menus, a wider global search, and the active account; folder/list actions moved above the
+  list. List rows show sender, date, subject, and a body snippet, with a per-row flag toggle and
+  truncation that respects the pane width. The reader gained a heading/date header and an action
+  row; the composer is a resizable panel docked bottom-right. A shortcut subset (`j`/`k`,
+  `o`/Enter, `c`, `r`, `f`, `/`, `?`) works only when no text field has focus, and Help lists it.
+  `tools/dev/screenshot.sh --compose` captures the composer; the README shows both screenshots.
 - Release tooling and docs: `tools/dev/package-linux.sh` builds a versioned Linux archive with a
   SHA-256 checksum; `tools/dev/screenshot.sh` captures the demo window under Xvfb into
   `docs/screenshots/`; `docs/RELEASE.md` and `docs/LEGAL-REVIEW.md` record the signing, legal,

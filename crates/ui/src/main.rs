@@ -36,6 +36,8 @@ use reply::{ReplyMode, compose_reply, with_signature};
 
 fn main() -> eframe::Result<()> {
     let demo = std::env::args().any(|argument| argument == "--demo");
+    // Screenshot/dev hook: open the composer on the first frame.
+    let demo_compose = std::env::var_os("CORVID_DEMO_COMPOSE").is_some();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 800.0]),
         ..Default::default()
@@ -43,7 +45,13 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Corvid",
         options,
-        Box::new(move |_cc| Ok(Box::new(CorvidApp::new(demo)))),
+        Box::new(move |_cc| {
+            let mut app = CorvidApp::new(demo);
+            if demo_compose {
+                app.new_compose();
+            }
+            Ok(Box::new(app))
+        }),
     )
 }
 
@@ -165,6 +173,7 @@ struct CorvidApp {
     /// The message and its previous flags, kept so a failed server update can be reverted.
     flag_pending: Option<(i64, Vec<String>)>,
     rules_open: bool,
+    shortcuts_open: bool,
     rules: Vec<Rule>,
     new_rule_field: RuleField,
     new_rule_value: String,
@@ -247,6 +256,7 @@ impl CorvidApp {
             flag_receiver: None,
             flag_pending: None,
             rules_open: false,
+            shortcuts_open: false,
             rules: Vec::new(),
             new_rule_field: RuleField::Subject,
             new_rule_value: String::new(),
@@ -576,6 +586,23 @@ impl CorvidApp {
         self.load_reader();
     }
 
+    /// Move the selection down (`delta == 1`, older) or up (`delta == -1`, newer).
+    fn select_relative(&mut self, delta: isize) {
+        if self.messages.is_empty() {
+            return;
+        }
+        let current = self
+            .selected_message
+            .and_then(|id| self.messages.iter().position(|message| message.id == id));
+        let next = match current {
+            None => 0,
+            Some(index) if delta < 0 => index.saturating_sub(1),
+            Some(index) => (index + 1).min(self.messages.len() - 1),
+        };
+        let id = self.messages[next].id;
+        self.select_message(id);
+    }
+
     fn save_attachment(&mut self, index: usize) {
         let Some(reader) = self.reader.as_ref() else {
             self.status = "Select a message before saving an attachment.".to_owned();
@@ -684,6 +711,25 @@ impl CorvidApp {
         self.compose_open = true;
     }
 
+    /// True when the composer is open with unsent content. The composer holds one draft, so a
+    /// second compose action must not overwrite it.
+    fn draft_in_progress(&self) -> bool {
+        self.compose_open
+            && (!self.draft_to.trim().is_empty()
+                || !self.draft_cc.trim().is_empty()
+                || !self.draft_subject.trim().is_empty()
+                || !self.draft_body.trim().is_empty()
+                || !self.draft_attachments.trim().is_empty())
+    }
+
+    fn request_compose(&mut self) {
+        if self.draft_in_progress() {
+            self.status = "A draft is already open; close it or send it first.".to_owned();
+            return;
+        }
+        self.new_compose();
+    }
+
     fn open_account_dialog(&mut self) {
         let prefill = self.store.as_ref().and_then(|store| {
             let account = self.current_account()?.clone();
@@ -728,6 +774,10 @@ impl CorvidApp {
     }
 
     fn begin_reply(&mut self, mode: ReplyMode) {
+        if self.draft_in_progress() {
+            self.status = "A draft is already open; close it or send it first.".to_owned();
+            return;
+        }
         let Some(reader) = self.reader.as_ref() else {
             self.status = "Select a message before replying.".to_owned();
             return;
@@ -2389,18 +2439,62 @@ impl eframe::App for CorvidApp {
         let mut search_requested = false;
         let mut save_attachment_index = None;
         let mut flag_action = None;
+        let mut row_flag_requested: Option<(i64, bool)> = None;
         let mut folder_refresh_requested = false;
         let mut folder_sync_requested = false;
         let mut sync_all_requested = false;
         let mut delete_requested = None;
         let mut undo_requested = false;
         let mut move_requested = None;
+        let mut focus_search = false;
+
+        // A small shortcut subset, active only when no text field owns the keyboard.
+        if !ui.ctx().egui_wants_keyboard_input() {
+            let pressed = |key| ui.input(|input| input.key_pressed(key));
+            if pressed(egui::Key::Slash) {
+                focus_search = true;
+            }
+            if pressed(egui::Key::C) {
+                self.request_compose();
+            }
+            if pressed(egui::Key::J) {
+                self.select_relative(1);
+            }
+            if pressed(egui::Key::K) {
+                self.select_relative(-1);
+            }
+            if pressed(egui::Key::R) {
+                self.begin_reply(ReplyMode::Reply);
+            }
+            if pressed(egui::Key::F) {
+                self.begin_reply(ReplyMode::Forward);
+            }
+            if pressed(egui::Key::Questionmark) {
+                self.shortcuts_open = true;
+            }
+            if (pressed(egui::Key::O) || pressed(egui::Key::Enter))
+                && self.selected_message.is_none()
+            {
+                if let Some(first) = self.messages.first() {
+                    let id = first.id;
+                    self.select_message(id);
+                }
+            }
+        }
+
+        let active_account = self
+            .current_account()
+            .map(account_label)
+            .unwrap_or_else(|| "No account".to_owned());
+        let search_id = egui::Id::unique("mail-search");
 
         egui::Panel::top("toolbar").show(ui, |ui| {
             ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Corvid").strong().size(18.0));
+                ui.separator();
                 ui.menu_button("File", |ui| {
                     if ui.button("Compose").clicked() {
-                        self.new_compose();
+                        self.request_compose();
                         ui.close();
                     }
                     if ui.button("Add account & sync...").clicked() {
@@ -2431,42 +2525,23 @@ impl eframe::App for CorvidApp {
                     }
                 });
                 ui.menu_button("Help", |ui| {
+                    if ui.button("Keyboard shortcuts...").clicked() {
+                        self.shortcuts_open = true;
+                        ui.close();
+                    }
+                    ui.separator();
                     ui.label("Corvid pre-alpha");
                 });
                 ui.separator();
-                if ui.button("Compose").clicked() {
-                    self.new_compose();
-                }
-                if ui.button("Add account").clicked() {
-                    self.open_account_dialog();
-                }
-                if ui.button("Rules").clicked() {
-                    self.open_rules();
-                }
-                if ui.button("Refresh").clicked() {
-                    refresh_requested = true;
-                }
-                if ui.button("Refresh folders").clicked() {
-                    folder_refresh_requested = true;
-                }
-                if ui.button("Sync folder").clicked() {
-                    folder_sync_requested = true;
-                }
-                if ui.button("Sync all folders").clicked() {
-                    sync_all_requested = true;
-                }
-                if self.watch_stop.is_some() && ui.button("Stop watching").clicked() {
-                    if let Some(stop) = &self.watch_stop {
-                        stop.store(true, Ordering::Relaxed);
-                    }
-                    self.status = "Stopping the watch...".to_owned();
-                }
-                ui.separator();
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.search_query)
-                        .hint_text("Search mail")
-                        .desired_width(220.0),
+                        .id(search_id)
+                        .hint_text("Search messages")
+                        .desired_width(320.0),
                 );
+                if focus_search {
+                    response.request_focus();
+                }
                 let enter =
                     response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
                 if ui.button("Search").clicked() || enter {
@@ -2476,6 +2551,9 @@ impl eframe::App for CorvidApp {
                     self.search_query.clear();
                     search_requested = true;
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(egui::RichText::new(&active_account).small().weak());
+                });
             });
         });
 
@@ -2494,7 +2572,14 @@ impl eframe::App for CorvidApp {
             .resizable(true)
             .default_size(240.0)
             .show(ui, |ui| {
-                ui.heading("Accounts");
+                ui.add_space(6.0);
+                let compose = egui::Button::new(egui::RichText::new("Compose").strong())
+                    .min_size(egui::vec2(ui.available_width(), 34.0));
+                if ui.add(compose).clicked() {
+                    self.request_compose();
+                }
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new("MAILBOXES").small().weak());
                 ui.separator();
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for account in &self.accounts {
@@ -2530,17 +2615,25 @@ impl eframe::App for CorvidApp {
             .resizable(true)
             .default_size(560.0)
             .show(ui, |ui| {
-                ui.heading("Reading pane");
-                ui.separator();
                 if let Some(reader) = &self.reader {
-                    ui.label(egui::RichText::new(&reader.subject).strong());
-                    ui.label(egui::RichText::new(addresses_label(&reader.from)).small());
+                    ui.add_space(6.0);
+                    ui.heading(&reader.subject);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(addresses_label(&reader.from)).strong());
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if let Some(date) = &reader.date {
+                                ui.label(egui::RichText::new(date).small().weak());
+                            }
+                        });
+                    });
                     if !reader.to.is_empty() {
-                        ui.label(format!("To: {}", addresses_label(&reader.to)));
+                        ui.label(
+                            egui::RichText::new(format!("To: {}", addresses_label(&reader.to)))
+                                .small()
+                                .weak(),
+                        );
                     }
-                    if let Some(date) = &reader.date {
-                        ui.label(date);
-                    }
+                    ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.button("Reply").clicked() {
                             reply_action = Some(ReplyMode::Reply);
@@ -2559,6 +2652,7 @@ impl eframe::App for CorvidApp {
                     {
                         let seen = has_flag(&stored.flags, "\\Seen");
                         let flagged = has_flag(&stored.flags, "\\Flagged");
+                        ui.separator();
                         ui.horizontal(|ui| {
                             if ui
                                 .button(if seen { "Mark unread" } else { "Mark read" })
@@ -2650,20 +2744,49 @@ impl eframe::App for CorvidApp {
             });
 
         egui::CentralPanel::default().show(ui, |ui| {
-            if self.search_active {
-                ui.heading(format!(
-                    "Search results for \"{}\" ({})",
-                    self.search_query.trim(),
-                    self.messages.len()
-                ));
+            let title = if self.search_active {
+                format!("Search: {}", self.search_query.trim())
             } else {
-                ui.heading(self.selected_folder_name());
-            }
+                self.selected_folder_name()
+            };
+            ui.horizontal(|ui| {
+                ui.heading(title);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        egui::RichText::new(format!("{} message(s)", self.messages.len()))
+                            .small()
+                            .weak(),
+                    );
+                });
+            });
+            ui.horizontal(|ui| {
+                if ui.small_button("Refresh").clicked() {
+                    refresh_requested = true;
+                }
+                if ui.small_button("Folders").clicked() {
+                    folder_refresh_requested = true;
+                }
+                if ui.small_button("Sync").clicked() {
+                    folder_sync_requested = true;
+                }
+                if ui.small_button("Sync all").clicked() {
+                    sync_all_requested = true;
+                }
+                if self.watch_stop.is_some() && ui.small_button("Stop watching").clicked() {
+                    if let Some(stop) = &self.watch_stop {
+                        stop.store(true, Ordering::Relaxed);
+                    }
+                    self.status = "Stopping the watch...".to_owned();
+                }
+            });
             ui.separator();
             egui::ScrollArea::vertical().show(ui, |ui| {
                 if self.messages.is_empty() {
                     if self.search_active {
                         ui.label("No messages match this search.");
+                    } else if self.accounts.is_empty() {
+                        ui.label("No account yet.");
+                        ui.label("Use File → Add account & sync..., or run with --demo.");
                     } else {
                         ui.label("No messages in this folder.");
                         ui.label("Use File → Import EML folder..., or run with --demo.");
@@ -2673,63 +2796,117 @@ impl eframe::App for CorvidApp {
                     let selected = self.selected_message == Some(message.id);
                     let unread = !has_flag(&message.flags, "\\Seen");
                     let flagged = has_flag(&message.flags, "\\Flagged");
-                    let marker = match (unread, flagged) {
-                        (true, true) => "● ⚑ ",
-                        (true, false) => "● ",
-                        (false, true) => "⚑ ",
-                        (false, false) => "",
+                    let marker = if unread { "● " } else { "" };
+                    let snippet = list_snippet(&message.search_text);
+                    let subject_line = if snippet.is_empty() {
+                        message.subject.clone()
+                    } else {
+                        format!("{} — {snippet}", message.subject)
                     };
-                    let label = format!(
-                        "{marker}{}  —  {}\n{}",
-                        addresses_label(&message.from),
-                        message.subject,
-                        message.date.as_deref().unwrap_or("")
-                    );
-                    let text = egui::RichText::new(label);
-                    let text = if unread { text.strong() } else { text };
-                    if ui.selectable_label(selected, text).clicked() {
-                        select_message = Some(message.id);
-                    }
+                    let date = short_date(message.date.as_deref());
+                    ui.horizontal(|ui| {
+                        let flag_text = if flagged { "⚑" } else { "☆" };
+                        let flag = ui.add(
+                            egui::Button::new(flag_text)
+                                .frame(false)
+                                .small()
+                                .min_size(egui::vec2(24.0, 24.0)),
+                        );
+                        if flag.clicked() {
+                            row_flag_requested = Some((message.id, !flagged));
+                        }
+                        let width = ui.available_width();
+                        let detail = if date.is_empty() {
+                            subject_line.clone()
+                        } else {
+                            format!("{date}  ·  {subject_line}")
+                        };
+                        let text_width = (width - 24.0).max(60.0);
+                        let sender_line = format!("{marker}{}", addresses_label(&message.from));
+                        let label = format!(
+                            "{}\n{}",
+                            fit_text(ui, &sender_line, text_width),
+                            fit_text(ui, &detail, text_width)
+                        );
+                        let text = egui::RichText::new(label);
+                        let text = if unread { text.strong() } else { text };
+                        if ui
+                            .add_sized([width, 42.0], egui::Button::selectable(selected, text))
+                            .clicked()
+                        {
+                            select_message = Some(message.id);
+                        }
+                    });
+                    ui.separator();
                 }
             });
         });
 
         if self.compose_open {
             let mut open = true;
-            egui::Window::new("Compose")
+            let mut close_requested = false;
+            let title = if self.draft_subject.starts_with("Re:") {
+                "Reply"
+            } else if self.draft_subject.starts_with("Fwd:") {
+                "Forward"
+            } else {
+                "New message"
+            };
+            egui::Window::new(title)
+                .id(egui::Id::unique("compose"))
                 .open(&mut open)
-                .default_width(640.0)
+                .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-16.0, -16.0))
+                .default_size(egui::vec2(560.0, 520.0))
+                .resizable(true)
+                .collapsible(false)
                 .show(ui.ctx(), |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("To:");
-                        ui.text_edit_singleline(&mut self.draft_to);
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("Cc:");
-                        ui.text_edit_singleline(&mut self.draft_cc);
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("Subject:");
-                        ui.text_edit_singleline(&mut self.draft_subject);
-                    });
+                    egui::Grid::new("compose-fields")
+                        .num_columns(2)
+                        .spacing([8.0, 4.0])
+                        .show(ui, |ui| {
+                            ui.label("To");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.draft_to)
+                                    .hint_text("Recipients")
+                                    .desired_width(ui.available_width()),
+                            );
+                            ui.end_row();
+                            ui.label("Cc");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.draft_cc)
+                                    .hint_text("Optional")
+                                    .desired_width(ui.available_width()),
+                            );
+                            ui.end_row();
+                            ui.label("Subject");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.draft_subject)
+                                    .hint_text("Subject")
+                                    .desired_width(ui.available_width()),
+                            );
+                            ui.end_row();
+                        });
                     ui.separator();
                     ui.add(
                         egui::TextEdit::multiline(&mut self.draft_body)
-                            .desired_rows(12)
+                            .hint_text("Write a message")
+                            .desired_rows(14)
                             .desired_width(f32::INFINITY),
                     );
-                    ui.label("Attachments (one path per line, or ; separated):");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut self.draft_attachments)
-                            .desired_rows(2)
-                            .desired_width(f32::INFINITY),
-                    );
-                    if !self.draft_forwarded_attachments.is_empty() {
-                        ui.label(format!(
-                            "{} forwarded attachment(s) will be included.",
-                            self.draft_forwarded_attachments.len()
-                        ));
-                    }
+                    ui.collapsing("Attachments", |ui| {
+                        ui.label("One path per line, or ; separated.");
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.draft_attachments)
+                                .desired_rows(2)
+                                .desired_width(f32::INFINITY),
+                        );
+                        if !self.draft_forwarded_attachments.is_empty() {
+                            ui.label(format!(
+                                "{} forwarded attachment(s) will be included.",
+                                self.draft_forwarded_attachments.len()
+                            ));
+                        }
+                    });
                     ui.label(
                         egui::RichText::new(
                             "Files are read when you save or send. Max 10 MiB each, 25 MiB total; file names are encoded safely in the MIME headers.",
@@ -2739,16 +2916,18 @@ impl eframe::App for CorvidApp {
                     );
                     ui.separator();
                     ui.horizontal(|ui| {
+                        let can_send =
+                            self.send_receiver.is_none() && !self.accounts.is_empty();
+                        let send = egui::Button::new(egui::RichText::new("Send").strong())
+                            .fill(ui.visuals().selection.bg_fill);
+                        if ui.add_enabled(can_send, send).clicked() {
+                            send_mail = true;
+                        }
                         if ui.button("Save draft").clicked() {
                             save_draft = true;
                         }
-                        let can_send =
-                            self.send_receiver.is_none() && !self.accounts.is_empty();
-                        if ui
-                            .add_enabled(can_send, egui::Button::new("Send"))
-                            .clicked()
-                        {
-                            send_mail = true;
+                        if ui.button("Close").clicked() {
+                            close_requested = true;
                         }
                         if self.send_receiver.is_some() {
                             ui.label("Sending...");
@@ -2762,7 +2941,45 @@ impl eframe::App for CorvidApp {
                         .weak(),
                     );
                 });
+            if close_requested {
+                open = false;
+            }
             self.compose_open = open;
+        }
+
+        if self.shortcuts_open {
+            let mut open = true;
+            egui::Window::new("Keyboard shortcuts")
+                .open(&mut open)
+                .default_width(360.0)
+                .show(ui.ctx(), |ui| {
+                    egui::Grid::new("shortcut-grid")
+                        .num_columns(2)
+                        .striped(true)
+                        .spacing([16.0, 4.0])
+                        .show(ui, |ui| {
+                            for (keys, action) in [
+                                ("j", "Next (older) message"),
+                                ("k", "Previous (newer) message"),
+                                ("o / Enter", "Open the first message"),
+                                ("c", "Compose a new message"),
+                                ("r", "Reply to the selected message"),
+                                ("f", "Forward the selected message"),
+                                ("/", "Focus search"),
+                                ("?", "Show this list"),
+                            ] {
+                                ui.label(egui::RichText::new(keys).monospace());
+                                ui.label(action);
+                                ui.end_row();
+                            }
+                        });
+                    ui.label(
+                        egui::RichText::new("Shortcuts are ignored while a text field has focus.")
+                            .small()
+                            .weak(),
+                    );
+                });
+            self.shortcuts_open = open;
         }
 
         if self.import_open {
@@ -3180,6 +3397,10 @@ impl eframe::App for CorvidApp {
         if let Some(message_id) = select_message {
             self.select_message(message_id);
         }
+        if let Some((message_id, add)) = row_flag_requested {
+            self.select_message(message_id);
+            self.toggle_flag("\\Flagged", add);
+        }
         if let Some(mode) = reply_action {
             self.begin_reply(mode);
         }
@@ -3244,6 +3465,62 @@ fn account_label(account: &Account) -> String {
     } else {
         format!("{} <{}>", account.display_name, account.address)
     }
+}
+
+/// A short, whitespace-collapsed body excerpt for the message list.
+fn list_snippet(text: &str) -> String {
+    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        return String::new();
+    }
+    let mut snippet: String = collapsed.chars().take(90).collect();
+    if collapsed.chars().count() > 90 {
+        snippet.push('…');
+    }
+    snippet
+}
+
+/// Compact date for a list row: `MM-DD HH:MM` when the stored value is an ISO timestamp.
+fn short_date(date: Option<&str>) -> String {
+    let Some(date) = date else {
+        return String::new();
+    };
+    let date = date.trim();
+    if let Some((day, rest)) = date.split_once('T') {
+        let day = day.get(5..).unwrap_or(day);
+        let time = rest.get(0..5).unwrap_or(rest);
+        return format!("{day} {time}");
+    }
+    date.to_owned()
+}
+
+/// Truncate a single line to the available pixel width, adding an ellipsis when needed.
+fn fit_text(ui: &egui::Ui, text: &str, max_width: f32) -> String {
+    let font_id = egui::TextStyle::Body.resolve(ui.style());
+    let measure = |candidate: &str| {
+        ui.painter()
+            .layout_no_wrap(candidate.to_owned(), font_id.clone(), egui::Color32::WHITE)
+            .size()
+            .x
+    };
+    if max_width <= 0.0 || measure(text) <= max_width {
+        return text.to_owned();
+    }
+    let characters: Vec<char> = text.chars().collect();
+    let mut low = 0usize;
+    let mut high = characters.len();
+    while low < high {
+        let mid = (low + high).div_ceil(2);
+        let candidate: String = characters[..mid].iter().collect();
+        if measure(&candidate) <= max_width {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    let mut output: String = characters[..low.saturating_sub(1)].iter().collect();
+    output.push('…');
+    output
 }
 
 fn rule_field_label(field: RuleField) -> &'static str {
@@ -3400,5 +3677,28 @@ fn format_size(bytes: usize) -> String {
         format!("{:.1} KiB", size / KIB)
     } else {
         format!("{bytes} B")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_short_dates_for_list_rows() {
+        assert_eq!(short_date(Some("2026-12-12T10:05:00Z")), "12-12 10:05");
+        assert_eq!(short_date(Some("2026-12-12")), "2026-12-12");
+        assert_eq!(short_date(Some("  ")), "");
+        assert_eq!(short_date(None), "");
+    }
+
+    #[test]
+    fn collapses_and_bounds_list_snippets() {
+        assert_eq!(list_snippet("hello \n  world"), "hello world");
+        assert_eq!(list_snippet("   "), "");
+        let long = "x".repeat(200);
+        let snippet = list_snippet(&long);
+        assert_eq!(snippet.chars().count(), 91);
+        assert!(snippet.ends_with('…'));
     }
 }

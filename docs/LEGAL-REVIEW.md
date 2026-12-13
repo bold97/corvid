@@ -24,6 +24,9 @@ affiliated with Foxmail, Tencent, or any other mail client.
 - [ ] Confirm the name and icon do not resemble Foxmail/Tencent branding, trade dress, or icons.
 - [ ] Decide whether "Corvid" is final; rename if the search is unclear.
 - [ ] Website, privacy policy, and store listing use original text and images.
+- [ ] A public web-mail UI (Gmail help pages and official marketing images) informed only generic
+      layout patterns; no Google/Gmail names, logos, icons, colors, strings, or pixel layout are
+      used in the product.
 
 ## Copyright and assets
 
@@ -73,3 +76,5 @@ affiliated with Foxmail, Tencent, or any other mail client.
   test accounts; until then the specs are drafts (see `ROADMAP.md` M0).
 - No trademark search has been run.
 - No lawyer has reviewed this checklist.
+- The Gmail public-UI study and the shell implementation were done in one session; a
+  fresh-context clean-room audit should re-check the spec and UI for copied expression.

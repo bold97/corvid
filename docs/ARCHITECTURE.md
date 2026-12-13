@@ -221,8 +221,11 @@ Rules:
 
 ## UI (egui)
 
-- One window, three panes: folder tree, message list, reading pane; a menu bar and toolbar.
-- Compose is an egui window (plain text first; a safe rich-text toolbar later).
+- One window, three regions: a mailbox sidebar with a primary Compose action, a message list with
+  sender/subject/snippet/date rows and a row flag control, and a resizable reading pane. A top bar
+  holds the menus, global search, and the active account; list-local actions live above the list.
+- Compose is a resizable egui window anchored bottom-right (plain text first; a safe rich-text
+  toolbar later). It can be closed and reopened; fields stay in memory meanwhile.
 - The UI has an active account, selected by clicking it in the accounts pane. Compose, send,
   signatures, rules, the account dialog, and folder operations use it; Reply uses the message's
   own account. Refresh keeps the selected account/folder consistent.
@@ -231,8 +234,11 @@ Rules:
   block and the original attachments. Quotes are plain text, capped at 64k characters. A stored
   plain-text signature (per account, in `account_settings`) starts new messages and sits above
   the quote in replies and forwards.
-- Keyboard-first; every action has a shortcut; focus order is explicit.
-- Screenshots at 100/125/150/200% DPI, light/dark, zh/en.
+- A shortcut subset is active only when no text field has focus: `j`/`k` (older/newer), `o` or
+  Enter (open the first message), `c` (compose), `r` (reply), `f` (forward), `/` (search focus),
+  `?` (shortcut list). Full keyboard coverage and explicit focus order remain future work.
+- `tools/dev/screenshot.sh` captures the 100% DPI dark main window; `--compose` captures the
+  docked composer. The 125/150/200% DPI, light/dark, zh/en matrix is still pending.
 - i18n: all user-visible strings through one module; zh-Hans and en first.
 
 ### HTML mail
