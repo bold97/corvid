@@ -185,6 +185,24 @@ Rules:
   flags refresh. The real Dovecot lab asserts a QRESYNC SELECT succeeds.
 - Remaining: device-code flow, re-auth prompt, POP3.
 
+## Tauri frontend
+
+`apps/corvid-tauri` is a separate Cargo workspace so the egui workspace keeps building on hosts
+without WebKitGTK. It contains a Tauri 2 host (`src/main.rs`), a static frontend
+(`frontend/index.html`, `app.css`, `app.js`), and capability/config files.
+
+- The web UI is presentation only. It calls `#[tauri::command]` functions; those lock the same
+  `Store` and parse EML with the same crates as the egui shell.
+- Commands return DTOs (accounts, folders with counts, message summaries, sanitized read view,
+  attachment metadata, new flags). Passwords and OAuth tokens never enter the webview.
+- The read view sends plain text plus sanitized links, not raw HTML. The CSP allows only local
+  scripts/styles/images; there is no remote content.
+- Current commands: bootstrap, account folders, folder messages, search, read, read/unread, star,
+  soft delete, save draft. IMAP sync/watch, SMTP send, attachment save, settings, and packaging
+  remain.
+- The frontend defaults to the light theme and has a dark toggle; it is intentionally a dense
+  list → full-message shell, unlike the egui three-pane layout.
+
 ## Security and TLS
 
 - rustls + webpki-roots; certificate verification is always on.

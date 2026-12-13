@@ -31,3 +31,5 @@ node_modules/
 # Release archives and screenshot scratch data
 /dist/
 /target/screenshot-*
+
+/apps/corvid-tauri/target/
