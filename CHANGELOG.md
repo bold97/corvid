@@ -218,6 +218,11 @@ Each release's notes come from its section here.
   falls back to a full UID-list compare. `SyncReport::qresync` reports which path ran. The fake
   server covers vanished/changed flags, and the real Dovecot 2.4 lab confirms QRESYNC is accepted
   and the mod-sequence is persisted.
+- Themes and screenshot matrix: View → Theme switches between system, light, and dark at runtime;
+  `CORVID_THEME` forces a theme for captures, and the screenshot harness disables egui memory/window
+  persistence so one shot cannot restore the composer in the next. `tools/dev/screenshot.sh
+  --matrix` produces main-window captures at 100/125/150/200% DPI in light and dark, plus the
+  composer at 100% in both themes. The zh/en locale pass is still pending.
 - Shell layout: the mailbox sidebar now leads with a primary **Compose** action; the top bar holds
   the menus, a wider global search, and the active account; folder/list actions moved above the
   list. List rows show sender, date, subject, and a body snippet, with a per-row flag toggle and

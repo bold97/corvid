@@ -57,7 +57,9 @@ sent | draft saved | failed`
 - [x] Local lab: demo store shows the shell, list rows, reader, and docked compose
       (`docs/screenshots/main-100.png`, `compose-100.png`).
 - [ ] Real provider: actions still round-trip through the existing IMAP/SMTP paths.
-- [ ] UI: screenshots at 100/125/150/200% DPI, light/dark, zh-Hans/en.
+- [x] UI DPI/theme: main window at 100/125/150/200% DPI in light and dark, composer at 100% in
+      both (`tools/dev/screenshot.sh --matrix`).
+- [ ] zh-Hans/en locale screenshots; UI strings are not externalized yet.
 - [ ] Keyboard: `j`/`k` do not fire while typing; `/` focuses search; `c` opens compose.
 - [ ] Security: list snippets and reader text come from sanitized/plain text; no HTML execution.
 - [ ] `Verified:` / `Not verified:` in the PR.

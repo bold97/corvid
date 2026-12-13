@@ -59,7 +59,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 - ✅ Menu bar, list toolbar, status bar; shortcut subset `j`/`k`, `o`/Enter, `c`, `r`, `f`, `/`, `?` active when no text field is focused.
 - ✅ Composer: resizable panel anchored bottom-right; fields stay in memory when closed.
 - 🔄 Empty/error states; loading/offline next; full keyboard coverage and focus order.
-- 🔄 `tools/dev/screenshot.sh` captures the 100% DPI dark main window and `--compose`; the 125/150/200% DPI, light/dark, zh/en matrix is pending.
+- ✅ `tools/dev/screenshot.sh --matrix` captures the main window at 100/125/150/200% DPI in light and dark, plus the composer at 100%; the zh/en locale pass is pending.
 
 ## M4 — Read, compose, attachments
 

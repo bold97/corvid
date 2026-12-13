@@ -6,12 +6,12 @@ familiar three-pane mail workflow without a proprietary client.
 > **Working name.** "Corvid" is a codename. Run a trademark search before any public release.
 > The project is not affiliated with Foxmail, Tencent, or any other mail client.
 
-![Corvid three-pane demo](docs/screenshots/main-100.png)
+![Corvid three-pane demo](docs/screenshots/main-100-dark.png)
 
-_The demo store with a Chinese GBK message selected; one 100% DPI/dark capture. The full
-DPI/theme/locale screenshot matrix is on the release checklist._
+_The demo store with a Chinese GBK message selected. The 100/125/150/200% DPI and light/dark set
+is in [`docs/screenshots/`](docs/screenshots/); a zh-Hans/en locale pass is still pending.
 
-![Corvid docked composer](docs/screenshots/compose-100.png)
+![Corvid docked composer](docs/screenshots/compose-100-dark.png)
 
 _The composer opens as a resizable panel docked to the bottom-right; the mailbox stays visible._
 

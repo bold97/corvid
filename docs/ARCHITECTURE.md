@@ -237,8 +237,9 @@ Rules:
 - A shortcut subset is active only when no text field has focus: `j`/`k` (older/newer), `o` or
   Enter (open the first message), `c` (compose), `r` (reply), `f` (forward), `/` (search focus),
   `?` (shortcut list). Full keyboard coverage and explicit focus order remain future work.
-- `tools/dev/screenshot.sh` captures the 100% DPI dark main window; `--compose` captures the
-  docked composer. The 125/150/200% DPI, light/dark, zh/en matrix is still pending.
+- `tools/dev/screenshot.sh --matrix` captures the main window at 100/125/150/200% DPI in light and
+  dark (Xvfb + `WINIT_X11_SCALE_FACTOR`), plus the composer at 100% in both themes. The zh/en
+  locale matrix is still pending; theme can also be switched at runtime by View → Theme.
 - i18n: all user-visible strings through one module; zh-Hans and en first.
 
 ### HTML mail

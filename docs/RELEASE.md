@@ -22,8 +22,9 @@ Corvid is pre-alpha. This checklist describes the gates for a signed public rele
 
 ## 3. Screenshots and docs
 
-- [ ] 100/125/150/200% DPI, light/dark, zh-Hans/en screenshots (`tools/dev/screenshot.sh` for
-      the 100% preview; the matrix still needs automation).
+- [x] 100/125/150/200% DPI, light/dark main-window screenshots and 100% composer captures
+      (`tools/dev/screenshot.sh --matrix`).
+- [ ] zh-Hans/en locale screenshots; the UI strings are not externalized yet.
 - [ ] README, ROADMAP, CHANGELOG, SECURITY.md, privacy policy, and ATTRIBUTION.md current.
 - [ ] Known limitations documented (OAuth browser flow status, headless keychain, IMAP extensions).
 

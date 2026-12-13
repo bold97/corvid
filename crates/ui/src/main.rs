@@ -37,15 +37,27 @@ use reply::{ReplyMode, compose_reply, with_signature};
 fn main() -> eframe::Result<()> {
     let demo = std::env::args().any(|argument| argument == "--demo");
     // Screenshot/dev hook: open the composer on the first frame.
-    let demo_compose = std::env::var_os("CORVID_DEMO_COMPOSE").is_some();
+    let demo_compose = std::env::var("CORVID_DEMO_COMPOSE")
+        .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"));
+    // Screenshot hook: force a theme; the View menu can change it at runtime.
+    let theme = match std::env::var("CORVID_THEME").as_deref() {
+        Ok("light") => Some(egui::ThemePreference::Light),
+        Ok("dark") => Some(egui::ThemePreference::Dark),
+        _ => None,
+    };
+    let no_persist = std::env::var_os("CORVID_NO_PERSIST").is_some();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 800.0]),
+        persist_window: !no_persist,
         ..Default::default()
     };
     eframe::run_native(
         "Corvid",
         options,
-        Box::new(move |_cc| {
+        Box::new(move |cc| {
+            if let Some(theme) = theme {
+                cc.egui_ctx.set_theme(theme);
+            }
             let mut app = CorvidApp::new(demo);
             if demo_compose {
                 app.new_compose();
@@ -2410,6 +2422,12 @@ impl CorvidApp {
 }
 
 impl eframe::App for CorvidApp {
+    fn persist_egui_memory(&self) -> bool {
+        // The screenshot harness must not restore a window (for example the composer) from a
+        // previous run.
+        std::env::var_os("CORVID_NO_PERSIST").is_none()
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if let Some(error) = &self.store_error {
             egui::CentralPanel::default().show(ui, |ui| {
@@ -2523,6 +2541,20 @@ impl eframe::App for CorvidApp {
                         refresh_requested = true;
                         ui.close();
                     }
+                    ui.menu_button("Theme", |ui| {
+                        if ui.button("Follow system").clicked() {
+                            ui.ctx().set_theme(egui::ThemePreference::System);
+                            ui.close();
+                        }
+                        if ui.button("Light").clicked() {
+                            ui.ctx().set_theme(egui::ThemePreference::Light);
+                            ui.close();
+                        }
+                        if ui.button("Dark").clicked() {
+                            ui.ctx().set_theme(egui::ThemePreference::Dark);
+                            ui.close();
+                        }
+                    });
                 });
                 ui.menu_button("Help", |ui| {
                     if ui.button("Keyboard shortcuts...").clicked() {
