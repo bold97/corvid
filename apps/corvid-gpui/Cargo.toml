@@ -14,7 +14,7 @@ license = "GPL-3.0-or-later"
 base64 = "0.22"
 dirs = "6"
 gpui-kit = "0.13.0"
-jiff = "0.2"
+jiff = "1.1"
 corvid-core-mail = { path = "../../crates/core-mail" }
 corvid-core-security = { path = "../../crates/core-security" }
 corvid-core-secrets = { path = "../../crates/core-secrets" }
