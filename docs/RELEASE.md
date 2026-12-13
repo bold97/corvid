@@ -16,7 +16,7 @@ Corvid is pre-alpha. This checklist describes the gates for a signed public rele
 - [ ] `cargo test --workspace`
 - [ ] Real labs: Mailpit SMTP, Dovecot IMAP (`tools/lab/start-dovecot.sh`), and provider TLS
       handshakes (ignored tests, run manually with credentials).
-- [ ] `cargo audit` and `cargo deny check` (add both to CI before release).
+- [x] `cargo audit` runs in CI; `cargo deny check` is still pending.
 - [ ] Fuzz the MIME parser and the HTML sanitizer corpus.
 - [ ] Windows, macOS, and Linux CI builds pass; manual smoke on each.
 
