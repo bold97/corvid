@@ -47,10 +47,11 @@ affiliated with Foxmail, Tencent, or any other mail client.
 
 ## Privacy and data
 
-- [ ] Local-first behavior is documented: no telemetry, no cloud service, mail stays on disk.
-- [ ] A privacy policy describes data locations, keychain use, crash reports (if any), and
-      third-party network calls (OAuth token endpoints, SMTP/IMAP only).
-- [ ] Removing an account deletes its local data and keychain entries.
+- [x] Local-first behavior is documented: no telemetry, no cloud service, mail stays on disk.
+- [x] A privacy policy draft describes data locations, keychain use, network calls, and
+      deletion (`docs/PRIVACY.md`); contact, jurisdiction, and legal review are still pending.
+- [ ] Removing an account deletes its local data and keychain entries. Account removal is not
+      implemented yet; the policy says so.
 - [ ] Diagnostics and logs never contain message bodies, addresses, passwords, or tokens.
 
 ## Export, cryptography, and distribution

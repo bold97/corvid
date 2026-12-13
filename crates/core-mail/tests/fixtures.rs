@@ -94,3 +94,60 @@ fn long_header_is_kept() {
     let message = parse(&fixture("long-header.eml")).expect("parse long-header.eml");
     assert_eq!(message.subject.len(), 2000);
 }
+
+#[test]
+fn generated_malformed_messages_do_not_panic() {
+    // Deterministic, bounded fuzz over MIME header/body fragments. This is not coverage-guided
+    // fuzzing; it catches panics on broken nesting, truncated boundaries, odd encodings, NUL
+    // bytes, and Unicode on every CI run.
+    const PIECES: &[&str] = &[
+        "From: alice@example.test\r\n",
+        "To: bob@example.test\r\n",
+        "Subject: hello\r\n",
+        "Subject: =?UTF-8?B?5L2g5aW9?=\r\n",
+        "Subject: =?GBK?Q?=C4=E3=BA=C3?=\r\n",
+        "Subject: \u{4f60}\u{597d}\r\n",
+        "MIME-Version: 1.0\r\n",
+        "Content-Type: multipart/mixed; boundary=\"b\"\r\n",
+        "Content-Type: text/plain; charset=utf-8\r\n",
+        "Content-Type: multipart/alternative; boundary=b\r\n",
+        "Content-Transfer-Encoding: base64\r\n",
+        "Content-Transfer-Encoding: quoted-printable\r\n",
+        "Content-Disposition: attachment; filename=../../x\r\n",
+        "\r\n",
+        "\n",
+        "\r",
+        "\u{0}",
+        "--b\r\n",
+        "--b--\r\n",
+        "boundary\r\n",
+        "A",
+        "\u{e9}",
+        "\u{62a5}\u{544a}",
+        "<script>alert(1)</script>",
+        "=",
+        "?",
+        "\"",
+        ":",
+        ";",
+        "()",
+        "<>",
+        "000000000000000000000000000000",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ];
+    let mut seed = 0x00c0_ffee_u64;
+    for _ in 0..300 {
+        let mut raw = String::new();
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let pieces = (seed % 28 + 4) as usize;
+        for _ in 0..pieces {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            raw.push_str(PIECES[(seed as usize) % PIECES.len()]);
+        }
+        let _ = parse(raw.as_bytes());
+    }
+}

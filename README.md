@@ -113,6 +113,8 @@ Dovecot lab provides a real IMAP server: `tools/lab/start-dovecot.sh` (test@exam
 secret, port 1143), verified by the ignored `lab_imap` test. See
 [tools/lab/README.md](tools/lab/README.md).
 
-## License
+## License and privacy
 
-GPL-3.0-or-later. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md). Data handling is
+described in the draft [privacy policy](docs/PRIVACY.md): local-first storage, OS keychain
+credentials, no telemetry.

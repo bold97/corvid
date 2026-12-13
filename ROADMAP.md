@@ -14,7 +14,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 - ✅ EML parse and generation (RFC 2047, GBK/GB18030, nested multipart; plain + multipart/alternative, header-injection guard).
 - ✅ SQLite schema for accounts, folders, messages, flags, attachments.
 - 🔄 Atomic EML writes; crash-recovery test next (replace/cleanup test passes).
-- 📋 Fuzz corpus for the MIME parser.
+- 🔄 Deterministic generated malformed-MIME test (300 documents) passes; a coverage-guided fuzz corpus is still pending.
 
 ## M2 — IMAP and SMTP
 
@@ -91,7 +91,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - ✅ Attachment save policy: both path separators stripped, control/Windows-reserved characters neutralized, device names prefixed, long names truncated, collisions suffixed, `create_new` never follows a symlink or overwrites, mode 0600 on Unix.
 - ✅ HTML sanitizer: tag/attribute allowlist, safe URL schemes, scripts/event handlers/forms/frames/media removed, remote/embedded content reported; text and link extraction tested.
-- 🔄 Sanitizer attack corpus and generated-markup fuzz test pass; coverage-guided fuzzing, MIME fuzzing, and tracking-pixel reporting pending.
+- 🔄 Sanitizer attack corpus, generated-markup fuzz, and generated malformed-MIME tests pass; coverage-guided fuzzing, a real-world corpus, and tracking-pixel reporting pending.
 - 📋 Header/SMTP injection, TLS failure, token storage, archive checks.
 - 📋 Fuzzing; dependency audit; SBOM.
 - 📋 Threat model and security review.
@@ -105,5 +105,5 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 ## M9 — Public release
 
 - 🔄 Legal/trademark checklist drafted (`docs/LEGAL-REVIEW.md`); independent clean-room audit and lawyer sign-off pending.
-- 📋 Original brand/website/docs; privacy policy; SECURITY.md.
+- 🔄 Privacy policy drafted (`docs/PRIVACY.md`); original brand/website and legal review pending; `SECURITY.md` exists.
 - 📋 Signed releases, checksums, update channel.

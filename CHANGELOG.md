@@ -218,6 +218,13 @@ Each release's notes come from its section here.
   falls back to a full UID-list compare. `SyncReport::qresync` reports which path ran. The fake
   server covers vanished/changed flags, and the real Dovecot 2.4 lab confirms QRESYNC is accepted
   and the mod-sequence is persisted.
+- MIME robustness: a deterministic generated test builds 300 malformed messages from header,
+  boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
+  never panics. It is not coverage-guided fuzzing.
+- Privacy and security docs: added a draft privacy policy (`docs/PRIVACY.md`) covering local
+  storage, OS keychain credentials, network destinations, HTML/remote-content handling, deletion,
+  and the absence of telemetry. Corrected `SECURITY.md` so it no longer claims signing, an
+  updater, a CLI, or POP3 support that do not exist.
 - Themes and screenshot matrix: View → Theme switches between system, light, and dark at runtime;
   `CORVID_THEME` forces a theme for captures, and the screenshot harness disables egui memory/window
   persistence so one shot cannot restore the composer in the next. `tools/dev/screenshot.sh
