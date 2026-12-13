@@ -2,7 +2,8 @@
 #
 # Automatic: push a tag like v0.1.0 after the version in
 # apps/corvid-tauri/tauri.conf.json matches. The workflow builds on Ubuntu, Windows, and macOS,
-# creates or updates the GitHub Release, and uploads a SHA256SUMS.txt.
+# creates or updates a DRAFT GitHub Release, and uploads a SHA256SUMS.txt. Review and publish the
+# draft after the legal/signing gates. Manual dispatch can publish directly by setting draft=false.
 #
 # Manual: Actions -> Release -> Run workflow. Enter the version (it must match tauri.conf.json),
 # choose whether to leave the release as a draft, and optionally mark it a prerelease. The tag is
@@ -104,7 +105,7 @@ jobs:
 
             These are pre-alpha unsigned builds; see `docs/RELEASE.md` for the signing gates and
             `CHANGELOG.md` for the changes.
-          releaseDraft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
+          releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
           prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease }}
           generateReleaseNotes: true
           args: ${{ matrix.args }}

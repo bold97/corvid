@@ -41,7 +41,9 @@ The workflow also uploads `SHA256SUMS.txt` and uses generated release notes.
 Before releasing, bump the version in `apps/corvid-tauri/tauri.conf.json` (and the crate/package
 metadata if needed) and merge it through a pull request.
 
-**Automatic (tag push).** A pushed `v*` tag builds and publishes the release:
+**Automatic (tag push).** A pushed `v*` tag builds the bundles and creates a **draft** release.
+Review it, attach signatures when available, then publish it from the GitHub UI or with
+`gh release edit v0.1.0 --draft=false`:
 
 ```bash
 git tag -a v0.1.0 -m "Corvid v0.1.0"
@@ -50,6 +52,7 @@ git push origin v0.1.0
 
 **Manual (Actions -> Release -> Run workflow).** Enter the version without `v` (it must match
 `tauri.conf.json`), choose draft and prerelease. A missing tag is created at the selected commit.
+Set `draft=false` only after the legal/signing gates; it publishes directly.
 From the CLI:
 
 ```bash
