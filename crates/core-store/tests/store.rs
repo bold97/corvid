@@ -760,3 +760,11 @@ fn removing_an_account_deletes_its_mail_and_keeps_shared_eml_files() {
         "the last reference removes the EML file"
     );
 }
+
+#[test]
+fn removing_a_missing_account_is_a_no_op() {
+    let (_dir, store) = open_temp_store();
+    let removal = store.remove_account(42).expect("remove missing account");
+    assert_eq!(removal, corvid_core_store::AccountRemoval::default());
+    assert!(store.list_accounts().expect("accounts").is_empty());
+}
