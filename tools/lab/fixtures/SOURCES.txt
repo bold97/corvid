@@ -1,0 +1,7 @@
+All fixtures in this directory are synthetic, written for Corvid's tests. They contain no real
+personal mail, no real addresses, and no third-party content.
+
+License: CC0-1.0 (public domain dedication), to the extent possible.
+
+- plain.eml, html.eml, attachment.eml, encoded-words.eml, nested.eml, malformed.eml,
+  gbk.eml, long-header.eml: written for this repository.

@@ -1,0 +1,43 @@
+# Build platform artifacts on a tag. Signing, notarization, checksums, and the updater are TODOs
+# before the first public release; this workflow only proves the cross-platform build.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libdbus-1-dev
+      - name: Build
+        run: cargo build --release --workspace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corvid-${{ runner.os }}
+          path: |
+            target/release/corvid-ui
+            target/release/corvid-ui.exe
+            target/release/corvid-ui.dSYM
+          if-no-files-found: ignore

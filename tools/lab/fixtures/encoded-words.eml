@@ -1,0 +1,10 @@
+From: =?UTF-8?B?5byg5LiJ?= <zhangsan@example.test>
+To: Bob <bob@example.test>
+Date: Fri, 12 Dec 2026 10:03:00 +0000
+Subject: =?UTF-8?B?5L2g5aW977yM5LiW55WM?=
+Message-ID: <encoded-1@example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+Hello encoded world.

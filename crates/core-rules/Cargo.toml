@@ -1,0 +1,14 @@
+[package]
+name = "corvid-core-rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+corvid-core-mail = { version = "0.0.0", path = "../core-mail" }
+
+[lints]
+workspace = true

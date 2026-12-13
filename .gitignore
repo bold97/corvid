@@ -1,0 +1,37 @@
+# Build output
+/target/
+
+# Private study material: never commit the reference client, screenshots, captures, or notes.
+/.study/
+/study/
+/screenshots/
+/capture/
+/checks/
+
+# Agents' git worktrees and personal settings
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Secrets and signing material
+/k/
+/keys/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+__pycache__/
+node_modules/
+
+# Rootless Dovecot lab downloads and mailboxes
+/tools/lab/.dovecot/
+
+# Release archives and screenshot scratch data
+/dist/
+/target/screenshot-*

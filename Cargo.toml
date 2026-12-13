@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+repository = "https://example.invalid/corvid" # TODO: replace before public release
+
+[workspace.dependencies]
+eframe = "0.37"
+egui = "0.37"
+
+[workspace.lints.rust]
+unsafe_code = "deny"

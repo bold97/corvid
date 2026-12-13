@@ -1,0 +1,11 @@
+From: Alice <alice@example.test>
+Subject: Broken =?UTF-8?B?not-valid-base64
+Message-ID: <malformed-1@example.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="never-closes"
+
+--never-closes
+Content-Type: text/plain; charset=UNKNOWN-CHARSET
+Content-Transfer-Encoding: base64
+
+This is not base64! ***

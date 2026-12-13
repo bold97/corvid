@@ -1,0 +1,26 @@
+From: Alice <alice@example.test>
+To: Bob <bob@example.test>
+Date: Fri, 12 Dec 2026 10:04:00 +0000
+Subject: Nested message
+Message-ID: <nested-1@example.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="outer-boundary"
+
+--outer-boundary
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+Forwarded message below.
+--outer-boundary
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename="forwarded.eml"
+
+From: Carol <carol@example.test>
+To: Bob <bob@example.test>
+Subject: Inner subject
+Message-ID: <inner-1@example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+Inner body.
+--outer-boundary--

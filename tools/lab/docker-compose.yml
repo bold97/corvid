@@ -1,0 +1,37 @@
+# Local mail lab for Corvid. Never point a real account at it, and never put real mail in it.
+#
+#   docker compose -f tools/lab/docker-compose.yml up -d
+#   docker compose -f tools/lab/docker-compose.yml logs -f greenmail
+#   docker compose -f tools/lab/docker-compose.yml down
+#
+# Mailpit: SMTP capture + web UI (http://127.0.0.1:8025). It accepts any sender/recipient.
+# GreenMail: IMAP/POP3/SMTP test server. Check its startup log for the test users it created, or
+# set GREENMAIL_OPTS to configure your own. The ports below are GreenMail's test defaults.
+#
+# For deeper IMAP conformance (IDLE, QRESYNC, UIDVALIDITY changes), add Dovecot/Postfix or
+# Stalwart as a separate profile; keep this file small and deterministic for the common tests.
+
+name: corvid-lab
+
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: corvid-mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+    restart: unless-stopped
+
+  greenmail:
+    image: greenmail/standalone:latest
+    container_name: corvid-greenmail
+    ports:
+      - "3025:3025"   # SMTP
+      - "3110:3110"   # POP3
+      - "3143:3143"   # IMAP
+      - "3465:3465"   # SMTPS
+      - "3993:3993"   # IMAPS
+      - "3995:3995"   # POP3S
+    # The image starts GreenMail's test services. Check `docker compose logs greenmail` for the
+    # users it created, or pass JVM options with GREENMAIL_OPTS (see GreenMail's Docker docs).
+    restart: unless-stopped

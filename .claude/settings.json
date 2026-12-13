@@ -1,0 +1,30 @@
+{
+  "description": "Corvid guard: fast secret/reference-client scan after edits, full check on Stop.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/tools/dev/guard.sh\"",
+            "timeout": 10,
+            "statusMessage": "Guard: secrets and reference-client assets"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/tools/dev/check.sh\"",
+            "timeout": 300,
+            "statusMessage": "Full check"
+          }
+        ]
+      }
+    ]
+  }
+}

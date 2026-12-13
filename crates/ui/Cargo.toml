@@ -1,0 +1,20 @@
+[package]
+name = "corvid-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+corvid-core-mail = { version = "0.0.0", path = "../core-mail" }
+corvid-core-rules = { version = "0.0.0", path = "../core-rules" }
+corvid-core-secrets = { version = "0.0.0", path = "../core-secrets" }
+corvid-core-security = { version = "0.0.0", path = "../core-security" }
+corvid-core-store = { version = "0.0.0", path = "../core-store" }
+eframe.workspace = true
+egui.workspace = true
+
+[lints]
+workspace = true

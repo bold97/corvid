@@ -1,0 +1,11 @@
+From: Alice <alice@example.test>
+To: Bob <bob@example.test>
+Date: Fri, 12 Dec 2026 10:00:00 +0000
+Subject: Plain hello
+Message-ID: <plain-1@example.test>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+Hello, Bob.
+This is a plain text message.

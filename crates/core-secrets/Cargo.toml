@@ -1,0 +1,26 @@
+[package]
+name = "corvid-core-secrets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+thiserror = "2.0.21"
+
+# One OS store per target. Other targets compile the mock backend (the keyring crate's fallback).
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", features = ["apple-native"] }
+
+# Linux: keyutils as a session cache plus Secret Service for persistence across reboots. The
+# sync-secret-service backend links libdbus, so Ubuntu CI installs libdbus-1-dev.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", features = ["linux-native-sync-persistent", "crypto-rust"] }
+
+[lints]
+workspace = true
