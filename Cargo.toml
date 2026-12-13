@@ -10,7 +10,7 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/bold97/corvid"
 
 [workspace.dependencies]
-eframe = "0.37"
+eframe = "0.38"
 egui = "0.37"
 
 [workspace.lints.rust]
