@@ -42,3 +42,22 @@ updates:
       crates-security:
         applies-to: security-updates
         update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /apps/corvid-gpui
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Dependencies
+    labels: [dependencies]
+    groups:
+      crates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      crates-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
