@@ -959,7 +959,7 @@ impl CorvidApp {
                                 } else if self.sync_task.is_some() {
                                     "同步中…"
                                 } else {
-                                    "同步收件箱"
+                                    "同步当前文件夹"
                                 },
                             ),
                     )
@@ -990,7 +990,7 @@ impl CorvidApp {
                                 if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
                                     "停止监视"
                                 } else {
-                                    "监视收件箱"
+                                    "监视当前文件夹"
                                 },
                             ),
                     ),
