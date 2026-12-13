@@ -12,11 +12,9 @@ on:
       - "docs/**"
       - "specs/**"
       - "**/*.md"
+  # Every pull request runs CI: main's branch protection requires these checks, and a docs-only
+  # pull request is still a change to the public project.
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "specs/**"
-      - "**/*.md"
   workflow_dispatch:
 
 # A newer commit on a pull request makes its older run moot: cancel it (main runs to the end).
