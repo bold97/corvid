@@ -12,7 +12,7 @@ use corvid_core_mail::{Address, OutgoingMessage, build as build_message, parse};
 use corvid_core_security::sanitize_html;
 use corvid_core_store::{Account, Folder, Store, StoredMessage};
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 struct AppState {
     store: Mutex<Store>,
