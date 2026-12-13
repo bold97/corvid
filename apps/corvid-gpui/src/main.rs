@@ -1,3 +1,6 @@
+#![recursion_limit = "512"]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! Corvid's GPUI shell.
 //!
 //! GPUI is presentation only. Every mailbox read and mutation goes through the same
@@ -6,23 +9,27 @@
 //! renders raw HTML.
 
 mod demo;
+mod features;
 mod theme;
 
 use std::path::PathBuf;
 
 use corvid_core_mail::{Address, parse};
+use corvid_core_secrets::KeyringSecretStore;
 use corvid_core_security::sanitize_html;
 use corvid_core_store::{Account, Folder, Store, StoredMessage};
-use gpui::{
-    App, Bounds, ClickEvent, Context, Div, FontWeight, Render, SharedString, Stateful, Styled,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rems, rgb, size,
-};
-use gpui_platform::application;
+use features::{ComposeForm, Page, SettingsForm, SyncTask};
+use gpui_kit as gpui;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::InputState;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
 use jiff::{Timestamp, Zoned, tz::TimeZone};
 use theme::{Palette, avatar_colors};
 
 #[derive(Clone)]
 struct AccountView {
+    id: i64,
     address: String,
     display_name: String,
     initial: String,
@@ -50,6 +57,7 @@ struct MessageView {
 
 #[derive(Clone)]
 struct AttachmentView {
+    index: usize,
     name: String,
     content_type: String,
     size: usize,
@@ -86,25 +94,59 @@ pub struct CorvidApp {
     dark: bool,
     status: SharedString,
     fatal: Option<SharedString>,
+    db_path: PathBuf,
+    eml_dir: PathBuf,
+    secrets: KeyringSecretStore,
+    search_input: Entity<InputState>,
+    search_results: Option<Vec<MessageView>>,
+    search_query: String,
+    view: Page,
+    settings: Option<SettingsForm>,
+    compose: Option<ComposeForm>,
+    sync_task: Option<SyncTask>,
+    send_task: Option<features::SendTaskHandle>,
+    _search_subscription: Option<Subscription>,
 }
 
 impl CorvidApp {
-    fn new() -> Self {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let dark = std::env::var("CORVID_THEME").is_ok_and(|value| value == "dark");
         let data_dir = std::env::var_os("CORVID_DATA_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/corvid-gpui-data")
+                dirs::data_dir()
+                    .unwrap_or_else(|| PathBuf::from("."))
+                    .join("Corvid")
             });
+        let db_path = data_dir.join("mail.db");
+        let eml_dir = data_dir.join("eml");
+        let search_input = Self::new_search_input(window, cx);
         let mut app = Self {
             store: None,
             mailbox: None,
             dark,
             status: "正在打开本地邮件库…".into(),
             fatal: None,
+            db_path: db_path.clone(),
+            eml_dir: eml_dir.clone(),
+            secrets: KeyringSecretStore::new(),
+            search_input: search_input.clone(),
+            search_results: None,
+            search_query: String::new(),
+            view: Page::Mailbox,
+            settings: None,
+            compose: None,
+            sync_task: None,
+            send_task: None,
+            _search_subscription: None,
         };
+        app.sync_component_theme(cx);
+        let subscription = cx.subscribe(&search_input, |this, _input, event, cx| {
+            this.on_search_event(event, cx);
+        });
+        app._search_subscription = Some(subscription);
 
-        match Store::open(data_dir.join("mail.db"), data_dir.join("eml")) {
+        match Store::open(&db_path, &eml_dir) {
             Ok(store) => {
                 let mut status = "本地邮件库已就绪 · 无遥测".to_owned();
                 match demo::seed_if_empty(&store) {
@@ -122,6 +164,7 @@ impl CorvidApp {
                 app.fatal = Some(format!("无法打开邮件库：{error}").into());
             }
         }
+        app.start_background_pump(cx);
         app
     }
 
@@ -206,7 +249,8 @@ impl CorvidApp {
         mailbox.folders.iter().find(|folder| folder.id == folder_id)
     }
 
-    fn select_folder(&mut self, folder_id: i64, cx: &mut Context<Self>) {
+    fn select_folder(&mut self, folder_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_search(window, cx);
         self.load(Some(folder_id), None);
         if let Some(folder) = self.current_folder() {
             self.status = format!(
@@ -231,9 +275,97 @@ impl CorvidApp {
             let _ = store.set_flags(id, &flags);
         }
         let folder = self.mailbox.as_ref().and_then(|mailbox| mailbox.folder_id);
-        self.load(folder, Some(id));
+        if self.search_results.is_some() {
+            self.refresh_folder_counts();
+            self.refresh_search_results(Some(id), cx);
+        } else {
+            self.load(folder, Some(id));
+        }
         self.status = "已打开邮件".into();
         cx.notify();
+    }
+
+    /// Reload the selected message body without rebuilding the folder list or search results.
+    fn load_read(&mut self, id: Option<i64>) {
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        let (read, read_error) = match id {
+            Some(id) => match store.get_message(id) {
+                Ok(Some(message)) => match read_view(store, &message) {
+                    Ok(read) => (Some(read), None),
+                    Err(error) => (None, Some(error)),
+                },
+                Ok(None) => (None, Some("找不到这封邮件".to_owned())),
+                Err(error) => (None, Some(error.to_string())),
+            },
+            None => (None, None),
+        };
+        if let Some(mailbox) = self.mailbox.as_mut() {
+            mailbox.selected = id;
+            mailbox.read = read;
+            mailbox.read_error = read_error;
+        }
+    }
+
+    fn refresh_folder_counts(&mut self) {
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        let Some(mailbox) = self.mailbox.as_ref() else {
+            return;
+        };
+        let account_id = mailbox.account.id;
+        let mut folders = Vec::new();
+        if let Ok(rows) = store.list_folders(account_id) {
+            for folder in rows {
+                if let Ok(messages) = store.list_messages(folder.id, 5000) {
+                    folders.push(folder_view(folder, &messages));
+                }
+            }
+        }
+        if !folders.is_empty()
+            && let Some(mailbox) = self.mailbox.as_mut()
+        {
+            mailbox.folders = folders;
+        }
+    }
+
+    fn refresh_search_results(&mut self, selected: Option<i64>, cx: &mut Context<Self>) {
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        let Some(account_id) = self.mailbox.as_ref().map(|mailbox| mailbox.account.id) else {
+            return;
+        };
+        let Ok(messages) = store.search_messages(&self.search_query, 200) else {
+            return;
+        };
+        let results = messages
+            .iter()
+            .filter(|message| message.account_id == account_id)
+            .map(message_view)
+            .collect::<Vec<_>>();
+        let selected = selected
+            .filter(|id| results.iter().any(|message| message.id == *id))
+            .or_else(|| results.first().map(|message| message.id));
+        self.search_results = Some(results);
+        self.load_read(selected);
+        let _ = cx;
+    }
+
+    fn reload_after_mutation(
+        &mut self,
+        folder: Option<i64>,
+        selected: Option<i64>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.search_results.is_some() {
+            self.refresh_folder_counts();
+            self.refresh_search_results(selected, cx);
+        } else {
+            self.load(folder, selected);
+        }
     }
 
     fn set_flag(&mut self, id: i64, flag: &str, add: bool) -> Result<(), String> {
@@ -271,7 +403,7 @@ impl CorvidApp {
         let folder = self.mailbox.as_ref().and_then(|mailbox| mailbox.folder_id);
         match self.set_flag(id, "\\Flagged", add) {
             Ok(()) => {
-                self.load(folder, Some(id));
+                self.reload_after_mutation(folder, Some(id), cx);
                 self.status = if add {
                     "已添加旗标"
                 } else {
@@ -289,7 +421,7 @@ impl CorvidApp {
         let selected = self.mailbox.as_ref().and_then(|mailbox| mailbox.selected);
         match self.set_flag(id, "\\Flagged", add) {
             Ok(()) => {
-                self.load(folder, selected);
+                self.reload_after_mutation(folder, selected, cx);
                 self.status = if add {
                     "已添加旗标"
                 } else {
@@ -314,7 +446,7 @@ impl CorvidApp {
         let folder = self.mailbox.as_ref().and_then(|mailbox| mailbox.folder_id);
         match self.set_flag(id, "\\Seen", false) {
             Ok(()) => {
-                self.load(folder, Some(id));
+                self.reload_after_mutation(folder, Some(id), cx);
                 self.status = "已标为未读".into();
             }
             Err(error) => self.status = format!("操作失败：{error}").into(),
@@ -365,7 +497,7 @@ impl CorvidApp {
         };
         match store.soft_delete_message(id) {
             Ok(_) => {
-                self.load(folder, None);
+                self.reload_after_mutation(folder, None, cx);
                 self.status = "邮件已删除（本地可恢复）".into();
             }
             Err(error) => self.status = format!("删除失败：{error}").into(),
@@ -384,10 +516,22 @@ impl CorvidApp {
     fn top_bar(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let account = self.mailbox.as_ref().map(|mailbox| &mailbox.account);
         let folder = self.current_folder();
-        let unread: usize = folder.map_or(0, |folder| folder.unread);
-        let folder_name = folder
-            .map(|folder| folder_label(&folder.role, &folder.name))
-            .unwrap_or_else(|| "邮件".to_owned());
+        let search_mode = self.search_results.is_some();
+        let unread: usize = if search_mode {
+            self.search_results
+                .as_ref()
+                .map(|results| results.iter().filter(|message| message.unread).count())
+                .unwrap_or(0)
+        } else {
+            folder.map_or(0, |folder| folder.unread)
+        };
+        let folder_name = if search_mode {
+            format!("搜索：{}", self.search_query)
+        } else {
+            folder
+                .map(|folder| folder_label(&folder.role, &folder.name))
+                .unwrap_or_else(|| "邮件".to_owned())
+        };
         let account_name = account
             .map(|account| {
                 if account.display_name.trim().is_empty() {
@@ -472,7 +616,29 @@ impl CorvidApp {
                             }),
                     ),
             )
+            .child(
+                div().w(px(360.)).ml(px(8.)).child(
+                    gpui_kit::component::input::Input::new(&self.search_input)
+                        .small()
+                        .cleanable(true)
+                        .aria_label("搜索邮件"),
+                ),
+            )
             .child(div().flex_1())
+            .child(
+                div()
+                    .id("settings")
+                    .size(px(34.))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .text_color(rgb(p.muted))
+                    .hover(move |style| style.bg(rgb(p.hover)))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
+                    .child("⚙"),
+            )
             .child(
                 div()
                     .id("refresh")
@@ -486,6 +652,58 @@ impl CorvidApp {
                     .hover(move |style| style.bg(rgb(p.hover)))
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
                     .child("↻"),
+            )
+            .child(
+                div()
+                    .id("sync")
+                    .flex_shrink_0()
+                    .h(px(32.))
+                    .px(px(10.))
+                    .rounded_md()
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .text_xs()
+                    .text_color(rgb(p.muted))
+                    .hover(move |style| style.bg(rgb(p.hover)))
+                    .on_click(cx.listener(|this, _, window, cx| this.start_sync(window, cx)))
+                    .child(
+                        if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                            "监视中…"
+                        } else if self.sync_task.is_some() {
+                            "同步中…"
+                        } else {
+                            "同步"
+                        },
+                    ),
+            )
+            .child(
+                div()
+                    .id("watch")
+                    .flex_shrink_0()
+                    .h(px(32.))
+                    .px(px(10.))
+                    .rounded_md()
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .text_xs()
+                    .text_color(rgb(
+                        if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                            p.danger
+                        } else {
+                            p.muted
+                        },
+                    ))
+                    .hover(move |style| style.bg(rgb(p.hover)))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_watch(window, cx)))
+                    .child(
+                        if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                            "停止监视"
+                        } else {
+                            "监视"
+                        },
+                    ),
             )
             .child(
                 div()
@@ -504,6 +722,7 @@ impl CorvidApp {
                     .hover(move |style| style.bg(rgb(p.hover)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.dark = !this.dark;
+                        this.sync_component_theme(cx);
                         this.status = if this.dark {
                             "已切换到深色主题"
                         } else {
@@ -571,57 +790,60 @@ impl CorvidApp {
             let label = folder_label(&folder.role, &folder.name);
             let icon = folder_icon(&folder.role);
             let unread = folder.unread;
-            let mut row = div()
-                .id(("folder", folder_id as usize))
-                .h(px(38.))
-                .px(px(10.))
-                .rounded_lg()
-                .flex()
-                .items_center()
-                .gap_3()
-                .cursor_pointer()
-                .text_sm()
-                .bg(if selected {
-                    rgb(p.accent_soft)
-                } else {
-                    rgb(p.sidebar)
-                })
-                .text_color(if selected {
-                    rgb(p.accent_text)
-                } else {
-                    rgb(p.text)
-                })
-                .hover(move |style| {
-                    if selected {
-                        style
+            let mut row =
+                div()
+                    .id(("folder", folder_id as usize))
+                    .h(px(38.))
+                    .px(px(10.))
+                    .rounded_lg()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .cursor_pointer()
+                    .text_sm()
+                    .bg(if selected {
+                        rgb(p.accent_soft)
                     } else {
-                        style.bg(rgb(p.hover))
-                    }
-                })
-                .on_click(cx.listener(move |this, _, _, cx| this.select_folder(folder_id, cx)))
-                .child(
-                    div()
-                        .w(px(18.))
-                        .text_center()
-                        .text_color(if selected {
-                            rgb(p.accent)
+                        rgb(p.sidebar)
+                    })
+                    .text_color(if selected {
+                        rgb(p.accent_text)
+                    } else {
+                        rgb(p.text)
+                    })
+                    .hover(move |style| {
+                        if selected {
+                            style
                         } else {
-                            rgb(p.muted)
-                        })
-                        .child(icon),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .font_weight(if selected {
-                            FontWeight::SEMIBOLD
-                        } else {
-                            FontWeight::NORMAL
-                        })
-                        .child(label),
-                );
+                            style.bg(rgb(p.hover))
+                        }
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.select_folder(folder_id, window, cx)
+                    }))
+                    .child(
+                        div()
+                            .w(px(18.))
+                            .text_center()
+                            .text_color(if selected {
+                                rgb(p.accent)
+                            } else {
+                                rgb(p.muted)
+                            })
+                            .child(icon),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(if selected {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::NORMAL
+                            })
+                            .child(label),
+                    );
             if unread > 0 {
                 row = row.child(
                     div()
@@ -693,10 +915,7 @@ impl CorvidApp {
                     .font_weight(FontWeight::SEMIBOLD)
                     .shadow_sm()
                     .hover(move |style| style.bg(rgb(p.accent_hover)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.status = "写信将在 SMTP 发送接入后启用".into();
-                        cx.notify();
-                    }))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_compose(window, cx)))
                     .child(div().text_lg().child("✎"))
                     .child("写邮件"),
             )
@@ -711,6 +930,71 @@ impl CorvidApp {
                     .child("邮箱"),
             )
             .child(folder_list)
+            .child(
+                div()
+                    .mt(px(8.))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id("sync-side")
+                            .h(px(32.))
+                            .px(px(10.))
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .cursor_pointer()
+                            .text_xs()
+                            .text_color(rgb(p.muted))
+                            .hover(move |style| style.bg(rgb(p.hover)))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.start_sync(window, cx)),
+                            )
+                            .child("⟳")
+                            .child(
+                                if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                                    "监视中…"
+                                } else if self.sync_task.is_some() {
+                                    "同步中…"
+                                } else {
+                                    "同步收件箱"
+                                },
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("watch-side")
+                            .h(px(32.))
+                            .px(px(10.))
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .cursor_pointer()
+                            .text_xs()
+                            .text_color(rgb(
+                                if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                                    p.danger
+                                } else {
+                                    p.muted
+                                },
+                            ))
+                            .hover(move |style| style.bg(rgb(p.hover)))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.toggle_watch(window, cx)),
+                            )
+                            .child("◉")
+                            .child(
+                                if self.sync_task.as_ref().is_some_and(|task| task.watching()) {
+                                    "停止监视"
+                                } else {
+                                    "监视收件箱"
+                                },
+                            ),
+                    ),
+            )
             .child(div().flex_1())
             .child(
                 div()
@@ -769,6 +1053,25 @@ impl CorvidApp {
                     )
                     .child(
                         div()
+                            .id("settings-side")
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .px(px(6.))
+                            .py(px(4.))
+                            .rounded_md()
+                            .cursor_pointer()
+                            .text_xs()
+                            .text_color(rgb(p.muted))
+                            .hover(move |style| style.bg(rgb(p.hover)))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_settings(window, cx)),
+                            )
+                            .child("⚙")
+                            .child("账户设置"),
+                    )
+                    .child(
+                        div()
                             .flex()
                             .items_center()
                             .gap_2()
@@ -797,12 +1100,28 @@ impl CorvidApp {
             .folders
             .iter()
             .find(|f| Some(f.id) == mailbox.folder_id);
-        let title = folder
-            .map(|folder| folder_label(&folder.role, &folder.name))
-            .unwrap_or_else(|| "邮件".to_owned());
-        let total = folder.map_or(mailbox.messages.len(), |folder| folder.total);
-        let unread = folder.map_or(0, |folder| folder.unread);
-        let messages = mailbox.messages.clone();
+        let search_mode = self.search_results.is_some();
+        let title = if search_mode {
+            format!("搜索：{}", self.search_query)
+        } else {
+            folder
+                .map(|folder| folder_label(&folder.role, &folder.name))
+                .unwrap_or_else(|| "邮件".to_owned())
+        };
+        let total = if let Some(results) = self.search_results.as_ref() {
+            results.len()
+        } else {
+            folder.map_or(mailbox.messages.len(), |folder| folder.total)
+        };
+        let unread = if let Some(results) = self.search_results.as_ref() {
+            results.iter().filter(|message| message.unread).count()
+        } else {
+            folder.map_or(0, |folder| folder.unread)
+        };
+        let messages = self
+            .search_results
+            .clone()
+            .unwrap_or_else(|| mailbox.messages.clone());
         let selected = mailbox.selected;
 
         let mut list = div().flex().flex_col().gap_1().px(px(10.)).py(px(10.));
@@ -820,7 +1139,11 @@ impl CorvidApp {
                         div()
                             .text_sm()
                             .text_color(rgb(p.muted))
-                            .child("这个文件夹还没有邮件"),
+                            .child(if search_mode {
+                                "没有匹配的邮件"
+                            } else {
+                                "这个文件夹还没有邮件"
+                            }),
                     ),
             );
         }
@@ -1014,19 +1337,21 @@ impl CorvidApp {
                                     .child(format!("共 {total} 封 · {unread} 封未读")),
                             ),
                     )
-                    .child(
-                        div()
-                            .id("mark-all-read")
-                            .px(px(10.))
-                            .py(px(6.))
-                            .rounded_md()
-                            .cursor_pointer()
-                            .text_xs()
-                            .text_color(rgb(if has_unread { p.accent_text } else { p.faint }))
-                            .hover(move |style| style.bg(rgb(p.hover)))
-                            .on_click(cx.listener(|this, _, _, cx| this.mark_all_read(cx)))
-                            .child("全部已读"),
-                    ),
+                    .when(!search_mode, |header| {
+                        header.child(
+                            div()
+                                .id("mark-all-read")
+                                .px(px(10.))
+                                .py(px(6.))
+                                .rounded_md()
+                                .cursor_pointer()
+                                .text_xs()
+                                .text_color(rgb(if has_unread { p.accent_text } else { p.faint }))
+                                .hover(move |style| style.bg(rgb(p.hover)))
+                                .on_click(cx.listener(|this, _, _, cx| this.mark_all_read(cx)))
+                                .child("全部已读"),
+                        )
+                    }),
             )
             .child(
                 div()
@@ -1141,52 +1466,67 @@ impl CorvidApp {
         let mut attachment_row = div().flex().flex_wrap().gap_3();
         for attachment in &read.attachments {
             let extension = attachment_extension(&attachment.name);
-            attachment_row = attachment_row.child(
-                div()
-                    .w(px(250.))
-                    .p(px(12.))
-                    .rounded_xl()
-                    .border_1()
-                    .border_color(rgb(p.border))
-                    .bg(rgb(p.panel_alt))
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .size(px(40.))
-                            .rounded_lg()
-                            .bg(rgb(p.accent_soft))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .text_xs()
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(p.accent_text))
-                            .child(extension),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_sm()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(p.text))
-                                    .child(attachment.name.clone()),
-                            )
-                            .child(div().text_xs().text_color(rgb(p.muted)).child(format!(
-                                "{} · {}",
-                                human_size(attachment.size),
-                                attachment.content_type
-                            ))),
-                    ),
-            );
+            let attachment_index = attachment.index;
+            attachment_row =
+                attachment_row.child(
+                    div()
+                        .id(("attachment", attachment_index))
+                        .w(px(250.))
+                        .p(px(12.))
+                        .rounded_xl()
+                        .border_1()
+                        .border_color(rgb(p.border))
+                        .bg(rgb(p.panel_alt))
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .cursor_pointer()
+                        .hover(move |style| style.border_color(rgb(p.accent)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.save_attachment(attachment_index, cx)
+                        }))
+                        .child(
+                            div()
+                                .size(px(40.))
+                                .rounded_lg()
+                                .bg(rgb(p.accent_soft))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(p.accent_text))
+                                .child(extension),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_sm()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(rgb(p.text))
+                                        .child(attachment.name.clone()),
+                                )
+                                .child(div().text_xs().text_color(rgb(p.muted)).child(format!(
+                                    "{} · {}",
+                                    human_size(attachment.size),
+                                    attachment.content_type
+                                ))),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(p.accent_text))
+                                .child("保存"),
+                        ),
+                );
         }
 
         let mut meta = div().flex().flex_col().gap_1().child(
@@ -1428,10 +1768,8 @@ impl CorvidApp {
                                                     .hover(move |style| {
                                                         style.bg(rgb(p.accent_hover))
                                                     })
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.status =
-                                                            "回复将在 SMTP 发送接入后启用".into();
-                                                        cx.notify();
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.reply_to_selected(window, cx)
                                                     }))
                                                     .child("回复"),
                                             )
@@ -1449,10 +1787,8 @@ impl CorvidApp {
                                                     .text_sm()
                                                     .text_color(rgb(p.text))
                                                     .hover(move |style| style.bg(rgb(p.hover)))
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.status =
-                                                            "转发将在 SMTP 发送接入后启用".into();
-                                                        cx.notify();
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.forward_selected(window, cx)
                                                     }))
                                                     .child("转发"),
                                             )
@@ -1527,6 +1863,13 @@ impl Render for CorvidApp {
                 .into_any_element();
         }
 
+        if self.view == Page::Settings {
+            return self.render_settings_page(p, cx).into_any_element();
+        }
+        if self.view == Page::Compose {
+            return self.render_compose_page(p, cx).into_any_element();
+        }
+
         div()
             .size_full()
             .flex()
@@ -1595,6 +1938,7 @@ fn account_view(account: &Account) -> AccountView {
         &account.display_name
     };
     AccountView {
+        id: account.id,
         address: account.address.clone(),
         display_name: account.display_name.clone(),
         initial: source
@@ -1725,7 +2069,9 @@ fn read_view(store: &Store, message: &StoredMessage) -> Result<ReadView, String>
         attachments: parsed
             .attachments
             .iter()
-            .map(|attachment| AttachmentView {
+            .enumerate()
+            .map(|(index, attachment)| AttachmentView {
+                index,
                 name: attachment.name.clone(),
                 content_type: attachment.content_type.clone(),
                 size: attachment.size,
@@ -1801,30 +2147,36 @@ fn attachment_extension(name: &str) -> String {
 }
 
 fn main() {
-    application().run(|cx: &mut App| {
-        let app = CorvidApp::new();
-        let bounds = Bounds::centered(None, size(px(1360.), px(860.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Corvid 邮件".into()),
+    application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx: &mut App| {
+            gpui_kit::init(cx);
+            let bounds = Bounds::centered(None, size(px(1360.), px(860.)), cx);
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Corvid 邮件".into()),
+                        ..Default::default()
+                    }),
+                    app_id: Some("corvid".to_owned()),
+                    window_min_size: Some(size(px(1080.), px(640.))),
                     ..Default::default()
-                }),
-                app_id: Some("corvid".to_owned()),
-                window_min_size: Some(size(px(1080.), px(640.))),
-                ..Default::default()
-            },
-            |_, cx| cx.new(|_| app),
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+                },
+                cx,
+                |window, cx| cx.new(|cx| CorvidApp::new(window, cx)),
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        attachment_extension, demo, folder_label, has_flag, human_size, read_view, short_snippet,
+    };
+    use corvid_core_store::Store;
 
     #[test]
     fn demo_mailbox_uses_the_real_store() {

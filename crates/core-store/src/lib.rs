@@ -355,6 +355,23 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Change the address and display name of an existing account.
+    ///
+    /// The address is unique; a duplicate returns the database constraint error. Messages and
+    /// settings keep pointing at the same account id.
+    pub fn update_account(
+        &self,
+        account_id: i64,
+        address: &str,
+        display_name: &str,
+    ) -> Result<bool, StoreError> {
+        let changed = self.conn.execute(
+            "UPDATE accounts SET address = ?1, display_name = ?2 WHERE id = ?3",
+            params![address, display_name, account_id],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Delete an account, its folders/messages/settings/rules (by foreign-key cascade), and the
     /// EML files no other account still references.
     ///

@@ -190,8 +190,8 @@ Rules:
 
 ## GPUI frontend
 
-`apps/corvid-gpui` is a standalone Cargo workspace using GPUI 0.3 and the X11/Wayland (or native
-Windows/macOS) platform backends.
+`apps/corvid-gpui` is a standalone Cargo workspace using GPUI Kit 0.13 (GPUI 0.3.16) and the
+X11/Wayland (or native Windows/macOS) platform backends.
 
 - GPUI is presentation only. It opens the same `Store`, parses EML with `corvid-core-mail`, runs
   `corvid-core-security::sanitize_html`, and renders plain text. Raw HTML never enters the view.
@@ -200,11 +200,26 @@ Windows/macOS) platform backends.
   so the demo exercises real storage.
 - Default light palette with a runtime dark toggle; CJK text uses the platform's system font
   (Noto Sans CJK on Linux, PingFang SC on macOS, Microsoft YaHei UI on Windows).
-- Wired today: folder switching, date-grouped list, reading, read/unread, star, soft delete,
-  reload, and a status line. Compose/send, search, IMAP sync/watch, attachments, settings, and
-  packaging remain.
+- FTS search uses `Store::search_messages` and keeps the active query until the user clears it or
+  switches folders. Opening a search result marks it read without dropping the result list.
+- Account settings edit the account address/display name and the IMAP/SMTP host, port, security,
+  and username. The password is written to the OS keychain; it never enters SQLite or the status
+  line. TLS certificate verification stays on, and plaintext is refused unless both endpoints
+  are loopback.
+- Sync and watch run in worker threads with their own `Store` connection. The UI drains a channel
+  on the GPUI executor, so a slow server never blocks painting. One-shot sync imports the selected
+  folder; watch runs `watch_account_until` and refreshes the list after each IDLE event. Secrets
+  are read on the UI thread immediately before the worker starts and are held only in memory.
+- Compose builds an `OutgoingMessage` with the shared MIME generator, saves drafts into the Drafts
+  folder, and sends through `core-store::send::send_and_save` with a bare SMTP envelope sender.
+  Reply/forward prefill the same form. Attachment bytes are read only when the user asks to save
+  one; the platform path picker chooses a destination and `core-security` enforces the filename
+  policy (with a Downloads fallback when no desktop portal exists).
 - `tools/dev/screenshot-gpui.sh` captures light and dark screenshots under Xvfb with software
-  Vulkan; `.github/workflows/gpui.yml` builds the app on Ubuntu, Windows, and macOS.
+  Vulkan; `.github/workflows/gpui.yml` builds the app on Ubuntu, Windows, and macOS. Release CI
+  packages a Linux tarball, Windows zip, and macOS `.app` zip.
+- Not wired yet: OAuth2, compose attachments, server-side flag updates, server folder discovery
+  beyond seeded/local rows, keyboard shortcuts, and signed installers.
 
 ## Tauri frontend
 
@@ -320,7 +335,7 @@ Do not add all at once; review each.
 
 - M1: `rusqlite` (bundled), `mail-parser`, `encoding_rs`, `chardetng`.
 - M2: `tokio`, `rustls`, `imap`/custom protocol layer, `lettre`.
-- M3–M4: `eframe`/`egui` (already), `gpui` 0.3 for the native shell, `ammonia` (HTML sanitizer),
+- M3–M4: `eframe`/`egui` (already), `gpui-kit` 0.13 for the native shell, `ammonia` (HTML sanitizer),
   `keyring`.
 - M5: `jieba-rs` or FTS5 trigram, `vcard`.
 - M7: `cargo-fuzz`, `cargo-deny`, `cargo-audit`.

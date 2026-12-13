@@ -86,8 +86,13 @@ jobs:
         run: |
           tag="${RELEASE_TAG#v}"
           version=$(node -p "require('./apps/corvid-tauri/tauri.conf.json').version")
+          gpui_version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/corvid-gpui/Cargo.toml | head -1)
           if [ "$tag" != "$version" ]; then
             echo "Tag ${RELEASE_TAG} does not match tauri.conf.json version ${version}." >&2
+            exit 1
+          fi
+          if [ "$tag" != "$gpui_version" ]; then
+            echo "Tag ${RELEASE_TAG} does not match GPUI Cargo.toml version ${gpui_version}." >&2
             exit 1
           fi
       - name: Install the Tauri CLI
@@ -105,14 +110,104 @@ jobs:
 
             These are pre-alpha unsigned builds; see `docs/RELEASE.md` for the signing gates and
             `CHANGELOG.md` for the changes.
+
+            The attached `-gpui-` archives are the experimental GPUI native shell (source-compatible
+            with the Rust core), not installers. They are unsigned and built on every release.
           releaseDraft: ${{ github.event_name != 'workflow_dispatch' || inputs.draft }}
           prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease }}
           generateReleaseNotes: true
           args: ${{ matrix.args }}
 
+
+  gpui:
+    name: gpui-${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/corvid-gpui/target
+          key: ${{ runner.os }}-${{ runner.arch }}-release-gpui-${{ hashFiles('apps/corvid-gpui/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-release-gpui-
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: bash tools/dev/apt-ci.sh --gpui
+      - name: Build GPUI shell
+        run: cargo build --release --manifest-path apps/corvid-gpui/Cargo.toml --locked
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          version="${RELEASE_TAG#v}"
+          mkdir -p dist staging
+          cp apps/corvid-gpui/target/release/corvid-gpui staging/
+          cp LICENSE staging/
+          cp apps/corvid-gpui/README.md staging/README.md
+          tar -czf "dist/Corvid-${version}-gpui-linux-x86_64.tar.gz" -C staging .
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          New-Item -ItemType Directory -Force -Path dist, staging | Out-Null
+          Copy-Item apps/corvid-gpui/target/release/corvid-gpui.exe staging/
+          Copy-Item LICENSE staging/
+          Copy-Item apps/corvid-gpui/README.md staging/README.md
+          Compress-Archive -Path staging/* -DestinationPath "dist/Corvid-$version-gpui-windows-x86_64.zip"
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          version="${RELEASE_TAG#v}"
+          arch=$(uname -m)
+          app="staging/Corvid.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist
+          cp apps/corvid-gpui/target/release/corvid-gpui "$app/Contents/MacOS/"
+          cp apps/corvid-tauri/icons/icon.icns "$app/Contents/Resources/"
+          cp LICENSE "$app/Contents/Resources/LICENSE"
+          cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Corvid</string>
+            <key>CFBundleDisplayName</key><string>Corvid 邮件</string>
+            <key>CFBundleIdentifier</key><string>com.corvid.mail</string>
+            <key>CFBundleExecutable</key><string>corvid-gpui</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${version}</string>
+            <key>CFBundleVersion</key><string>${version}</string>
+            <key>CFBundleIconFile</key><string>icon.icns</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+          </dict>
+          </plist>
+          PLIST
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/Corvid-${version}-gpui-macos-${arch}.zip"
+      - name: Upload GPUI assets to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+
   checksums:
     name: checksums
-    needs: build
+    needs: [build, gpui]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
