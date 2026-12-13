@@ -221,6 +221,12 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- Release publishing: `.github/workflows/release.yml` now builds Tauri bundles on Ubuntu, Windows,
+  and macOS and publishes them to a GitHub Release. Pushing a `v*` tag (for example `v0.1.0`)
+  publishes automatically; Actions -> Release -> Run workflow supports a version input, draft, and
+  prerelease. The workflow checks that the tag matches `apps/corvid-tauri/tauri.conf.json`,
+  generates release notes, and uploads `SHA256SUMS.txt`. Bundles remain unsigned until the signing
+  gates are completed.
 - Tauri + web UI: added `apps/corvid-tauri`, a standalone Tauri 2 host with a static HTML/CSS/JS
   frontend and Rust commands over the existing core crates. The UI defaults to light, follows a
   QQ-Mail-like list → full-message layout, and wires accounts/folders, message list, FTS search,
