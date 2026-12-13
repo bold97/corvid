@@ -64,6 +64,14 @@ pub struct Account {
     pub display_name: String,
 }
 
+/// What an account removal deleted. EML files shared with another account are kept.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AccountRemoval {
+    pub messages: usize,
+    pub files_removed: usize,
+    pub files_failed: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Folder {
     pub id: i64,
@@ -345,6 +353,70 @@ impl Store {
             params![account_id, name, role],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Delete an account, its folders/messages/settings/rules (by foreign-key cascade), and the
+    /// EML files no other account still references.
+    ///
+    /// Keychain entries are removed by the caller, which owns the secret store. File cleanup is
+    /// best effort after the database commit: `files_failed` counts files that could not be
+    /// removed. Paths outside the store's EML directory are never deleted.
+    pub fn remove_account(&self, account_id: i64) -> Result<AccountRemoval, StoreError> {
+        let paths: Vec<String> = {
+            let mut statement = self
+                .conn
+                .prepare("SELECT DISTINCT eml_path FROM messages WHERE account_id = ?1")?;
+            let rows = statement.query_map(params![account_id], |row| row.get(0))?;
+            rows.collect::<Result<Vec<String>, _>>()?
+        };
+        if paths.is_empty()
+            && self
+                .conn
+                .query_row(
+                    "SELECT 1 FROM accounts WHERE id = ?1",
+                    params![account_id],
+                    |_| Ok(()),
+                )
+                .optional()?
+                .is_none()
+        {
+            return Ok(AccountRemoval::default());
+        }
+
+        let transaction = self.conn.unchecked_transaction()?;
+        let messages: i64 = transaction.query_row(
+            "SELECT COUNT(*) FROM messages WHERE account_id = ?1",
+            params![account_id],
+            |row| row.get(0),
+        )?;
+        transaction.execute("DELETE FROM accounts WHERE id = ?1", params![account_id])?;
+        transaction.commit()?;
+
+        let mut removal = AccountRemoval {
+            messages: usize::try_from(messages).unwrap_or(0),
+            ..AccountRemoval::default()
+        };
+        for path in paths {
+            let still_used: i64 = self.conn.query_row(
+                "SELECT COUNT(*) FROM messages WHERE eml_path = ?1",
+                params![&path],
+                |row| row.get(0),
+            )?;
+            if still_used > 0 {
+                continue;
+            }
+            let file = Path::new(&path);
+            if !file.starts_with(&self.eml_dir) || file == self.eml_dir {
+                removal.files_failed += 1;
+                continue;
+            }
+            match fs::remove_file(file) {
+                Ok(()) => removal.files_removed += 1,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => removal.files_failed += 1,
+            }
+        }
+        Ok(removal)
     }
 
     /// Parse and store a raw message. A duplicate Message-ID (or identical bytes) returns the

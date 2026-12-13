@@ -48,8 +48,10 @@ log for support, review it first.
 
 ## Deleting your data
 
-- Account removal is not implemented yet. Until it is, deleting the data directory and the
-  account's OS keychain entries is the supported way to remove an account's local data.
+- **File → Remove current account...** deletes the account's local messages, folders, rules,
+  settings, and EML files that no other account still references, and removes its OS keychain
+  entries (best effort). Mail on the server is not touched. Removing an account is not the same as
+  deleting the data directory; the directory may still hold other accounts.
 - **Undo delete** keeps a deleted message hidden locally and reversible; **Empty deleted
   messages...** permanently removes hidden local rows.
 - Uninstalling the application does not necessarily remove the data directory. Delete it and the

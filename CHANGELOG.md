@@ -221,6 +221,11 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- Remove account: File → **Remove current account...** asks for confirmation, refuses while a
+  sync/watch/send/flag/delete/move is running, deletes the account's rows (folders, messages,
+  rules, settings by cascade), removes EML files no other account still references, and clears
+  the password/refresh-token/client-secret keychain entries. Server mail is untouched. The store
+  test covers shared content-addressed EML files and the two-account case.
 - Clean-room audit: an independent fresh-context AI review of the public tree and shell
   screenshots returned CLEAN WITH NOTES (no copied Gmail/Google expression; process and
   documentation notes fixed). Recorded in `docs/CLEANROOM-AUDIT.md`; human clean-room and legal

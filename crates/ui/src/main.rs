@@ -236,6 +236,7 @@ struct CorvidApp {
     delete_receiver: Option<mpsc::Receiver<Result<String, String>>>,
     pending_delete: Option<i64>,
     purge_confirm: bool,
+    pending_account_remove: Option<i64>,
     last_deleted: Option<DeletedMessage>,
     move_receiver: Option<mpsc::Receiver<Result<String, String>>>,
     move_dialog_open: bool,
@@ -317,6 +318,7 @@ impl CorvidApp {
             delete_receiver: None,
             pending_delete: None,
             purge_confirm: false,
+            pending_account_remove: None,
             last_deleted: None,
             move_receiver: None,
             move_dialog_open: false,
@@ -1723,6 +1725,76 @@ impl CorvidApp {
         }
     }
 
+    fn remove_account(&mut self, account_id: i64) {
+        if self.sync_receiver.is_some()
+            || self.watch_stop.is_some()
+            || self.send_receiver.is_some()
+            || self.delete_receiver.is_some()
+            || self.move_receiver.is_some()
+            || self.flag_receiver.is_some()
+        {
+            self.status =
+                "Stop the running sync, watch, send, flag, delete, or move first.".to_owned();
+            return;
+        }
+        let Some(account) = self
+            .accounts
+            .iter()
+            .find(|account| account.id == account_id)
+            .cloned()
+        else {
+            self.status = "That account is no longer in the list.".to_owned();
+            return;
+        };
+        let address = account.address.clone();
+        let Some(store) = self.store.as_ref() else {
+            return;
+        };
+        let removal = match store.remove_account(account_id) {
+            Ok(removal) => removal,
+            Err(error) => {
+                self.status = format!("Could not remove {address}: {error}");
+                return;
+            }
+        };
+
+        let mut keychain_failures = 0;
+        for result in [
+            self.secrets.delete(account_id),
+            self.secrets.delete_refresh_token(account_id),
+            self.secrets.delete_client_secret(account_id),
+        ] {
+            if result.is_err() {
+                keychain_failures += 1;
+            }
+        }
+        if self.selected_account == Some(account_id) {
+            self.selected_account = None;
+        }
+        self.selected_folder = None;
+        self.selected_message = None;
+        self.reader = None;
+        self.reader_html = None;
+        self.reader_error = None;
+        self.last_deleted = None;
+        self.refresh();
+        self.status = format!(
+            "Removed {address}: {} message(s), {} file(s) deleted.",
+            removal.messages, removal.files_removed
+        );
+        if removal.files_failed > 0 {
+            self.status.push_str(&format!(
+                " {} file(s) could not be deleted.",
+                removal.files_failed
+            ));
+        }
+        if keychain_failures > 0 {
+            self.status.push_str(&format!(
+                " {keychain_failures} keychain entr(y/ies) could not be removed."
+            ));
+        }
+    }
+
     fn move_message_to(&mut self, message_id: i64, target_folder_id: i64) {
         if self.move_receiver.is_some() {
             self.status = "A move is already running.".to_owned();
@@ -2523,6 +2595,15 @@ impl eframe::App for CorvidApp {
                         self.open_rules();
                         ui.close();
                     }
+                    let has_account = self.current_account().is_some();
+                    if ui
+                        .add_enabled(has_account, egui::Button::new("Remove current account..."))
+                        .clicked()
+                    {
+                        self.pending_account_remove =
+                            self.current_account().map(|account| account.id);
+                        ui.close();
+                    }
                     if ui.button("Import EML folder...").clicked() {
                         self.import_open = true;
                         ui.close();
@@ -3286,6 +3367,43 @@ impl eframe::App for CorvidApp {
                 self.empty_deleted_messages();
             } else if cancel || !open {
                 self.purge_confirm = false;
+            }
+        }
+
+        if let Some(account_id) = self.pending_account_remove {
+            let label = self
+                .accounts
+                .iter()
+                .find(|account| account.id == account_id)
+                .map(account_label)
+                .unwrap_or_else(|| format!("account {account_id}"));
+            let mut open = true;
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new("Remove account?")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(ui.ctx(), |ui| {
+                    ui.label(format!("Remove {label} from Corvid?"));
+                    ui.label(
+                        "Local messages, folders, rules, settings, and saved keychain secrets \
+                         for this account will be deleted. Mail on the server is not touched.",
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.button("Remove account").clicked() {
+                            confirm = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            if confirm {
+                self.pending_account_remove = None;
+                self.remove_account(account_id);
+            } else if cancel || !open {
+                self.pending_account_remove = None;
             }
         }
 

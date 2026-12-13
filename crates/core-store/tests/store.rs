@@ -690,3 +690,73 @@ fn imports_a_folder_of_fixtures() {
     assert_eq!(report.imported, 8);
     assert_eq!(store.list_messages(inbox, 100).expect("list").len(), 8);
 }
+
+#[test]
+fn removing_an_account_deletes_its_mail_and_keeps_shared_eml_files() {
+    let (_dir, store) = open_temp_store();
+    let first = store.add_account("one@example.test", "One").expect("first");
+    let second = store
+        .add_account("two@example.test", "Two")
+        .expect("second");
+    let first_inbox = store
+        .add_folder(first, "Inbox", "inbox")
+        .expect("first inbox");
+    let second_inbox = store
+        .add_folder(second, "Inbox", "inbox")
+        .expect("second inbox");
+
+    let first_message = store
+        .import_eml(first, first_inbox, &fixture("plain.eml"))
+        .expect("first message");
+    let second_message = store
+        .import_eml(second, second_inbox, &fixture("plain.eml"))
+        .expect("second message");
+    let first_path = store
+        .get_message(first_message)
+        .expect("get first")
+        .expect("first row")
+        .eml_path;
+    let second_path = store
+        .get_message(second_message)
+        .expect("get second")
+        .expect("second row")
+        .eml_path;
+    assert_eq!(first_path, second_path, "EML files are content-addressed");
+    assert!(std::path::Path::new(&first_path).exists());
+
+    let removal = store.remove_account(first).expect("remove first");
+    assert_eq!(removal.messages, 1);
+    assert_eq!(
+        removal.files_removed, 0,
+        "the file is shared with the second account"
+    );
+    assert_eq!(removal.files_failed, 0);
+    assert!(
+        store
+            .get_message(first_message)
+            .expect("get removed")
+            .is_none()
+    );
+    assert!(
+        store
+            .list_accounts()
+            .expect("accounts")
+            .iter()
+            .all(|a| a.id != first)
+    );
+    assert!(
+        std::path::Path::new(&first_path).exists(),
+        "a shared EML file must survive"
+    );
+
+    let removal = store.remove_account(second).expect("remove second");
+    assert_eq!(removal.messages, 1);
+    assert_eq!(removal.files_removed, 1);
+    assert_eq!(removal.files_failed, 0);
+    assert!(store.list_accounts().expect("accounts").is_empty());
+    assert!(store.list_folders(second).expect("folders").is_empty());
+    assert!(
+        !std::path::Path::new(&first_path).exists(),
+        "the last reference removes the EML file"
+    );
+}

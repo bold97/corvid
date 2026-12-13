@@ -53,8 +53,8 @@ affiliated with Foxmail, Tencent, or any other mail client.
 - [x] Local-first behavior is documented: no telemetry, no cloud service, mail stays on disk.
 - [x] A privacy policy draft describes data locations, keychain use, network calls, and
       deletion (`docs/PRIVACY.md`); contact, jurisdiction, and legal review are still pending.
-- [ ] Removing an account deletes its local data and keychain entries. Account removal is not
-      implemented yet; the policy says so.
+- [x] Removing an account deletes its local rows, unshared EML files, and keychain entries (best
+      effort); mail on the server is untouched.
 - [ ] Diagnostics and logs never contain message bodies, addresses, passwords, or tokens.
 
 ## Export, cryptography, and distribution

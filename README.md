@@ -17,7 +17,9 @@ _The composer opens as a resizable panel docked to the bottom-right; the mailbox
 
 ## Status
 
-Pre-alpha. Multiple accounts are supported: click an account in the left pane to switch; compose,
+Pre-alpha. Multiple accounts are supported: click an account in the left pane to switch, or use
+File → **Remove current account...** to delete its local data and keychain secrets (server mail is
+untouched); compose,
 reply, signatures, rules, folder actions, and sending follow the selected account. M1 (MIME +
 SQLite + atomic EML storage), a store-backed egui three-pane shell, and the
 M2 protocol slice are in place: SMTP/IMAP over implicit TLS or STARTTLS, SMTP AUTH PLAIN/LOGIN,
