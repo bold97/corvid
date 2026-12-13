@@ -10,12 +10,9 @@ on:
       - "crates/**"
       - "tools/dev/apt-ci.sh"
       - ".github/workflows/tauri.yml"
+  # Every pull request builds the Tauri shell: main's branch protection requires these checks,
+  # so a docs-only pull request must not skip the workflow.
   pull_request:
-    paths:
-      - "apps/corvid-tauri/**"
-      - "crates/**"
-      - "tools/dev/apt-ci.sh"
-      - ".github/workflows/tauri.yml"
   workflow_dispatch:
 
 concurrency:
