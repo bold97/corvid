@@ -3,7 +3,7 @@
 Corvid is pre-alpha. This checklist describes the gates for a signed public release. Items marked
 **BLOCKING** must be done; do not publish around them.
 
-## 1. Legal and clean-room gates
+## 1. Legal and clean-room gates — BLOCKING
 
 - [ ] `docs/LEGAL-REVIEW.md` signed off (clean room, trademark, licenses, privacy).
 - [ ] Study evidence complete and private; specs reviewed by a fresh context.
