@@ -2564,11 +2564,10 @@ impl eframe::App for CorvidApp {
             }
             if (pressed(egui::Key::O) || pressed(egui::Key::Enter))
                 && self.selected_message.is_none()
+                && let Some(first) = self.messages.first()
             {
-                if let Some(first) = self.messages.first() {
-                    let id = first.id;
-                    self.select_message(id);
-                }
+                let id = first.id;
+                self.select_message(id);
             }
         }
 
@@ -2834,18 +2833,17 @@ impl eframe::App for CorvidApp {
                         } else {
                             ui.label("This message has no body.");
                         }
-                        if let Some(sanitized) = &self.reader_html {
-                            if !sanitized.links.is_empty() {
-                                ui.separator();
-                                ui.label(
-                                    egui::RichText::new("Links (not opened automatically)")
-                                        .small()
-                                        .weak(),
-                                );
-                                for link in &sanitized.links {
-                                    let _ =
-                                        ui.selectable_label(false, egui::RichText::new(link).small());
-                                }
+                        if let Some(sanitized) = &self.reader_html
+                            && !sanitized.links.is_empty()
+                        {
+                            ui.separator();
+                            ui.label(
+                                egui::RichText::new("Links (not opened automatically)")
+                                    .small()
+                                    .weak(),
+                            );
+                            for link in &sanitized.links {
+                                let _ = ui.selectable_label(false, egui::RichText::new(link).small());
                             }
                         }
                     });
@@ -3415,43 +3413,42 @@ impl eframe::App for CorvidApp {
                 .resizable(false)
                 .open(&mut open)
                 .show(ui.ctx(), |ui| {
-                    if let Some(message_id) = self.pending_move {
-                        if let Some(message) = self
+                    if let Some(message_id) = self.pending_move
+                        && let Some(message) = self
                             .messages
                             .iter()
                             .find(|message| message.id == message_id)
+                    {
+                        ui.label(format!("Move \"{}\" to:", message.subject));
+                        let targets: Vec<(i64, String)> = self
+                            .folders
+                            .iter()
+                            .filter(|row| {
+                                row.folder.account_id == message.account_id
+                                    && row.folder.id != message.folder_id
+                            })
+                            .map(|row| (row.folder.id, row.folder.name.clone()))
+                            .collect();
+                        if targets.is_empty() {
+                            ui.label("No other folders. Use Refresh folders first.");
+                        }
+                        let selected = targets
+                            .iter()
+                            .find(|(id, _)| Some(*id) == self.move_target)
+                            .map(|(_, name)| name.clone())
+                            .unwrap_or_else(|| "Select a folder".to_owned());
+                        egui::ComboBox::from_label("Folder")
+                            .selected_text(selected)
+                            .show_ui(ui, |ui| {
+                                for (id, name) in targets {
+                                    ui.selectable_value(&mut self.move_target, Some(id), name);
+                                }
+                            });
+                        if ui
+                            .add_enabled(self.move_target.is_some(), egui::Button::new("Move"))
+                            .clicked()
                         {
-                            ui.label(format!("Move \"{}\" to:", message.subject));
-                            let targets: Vec<(i64, String)> = self
-                                .folders
-                                .iter()
-                                .filter(|row| {
-                                    row.folder.account_id == message.account_id
-                                        && row.folder.id != message.folder_id
-                                })
-                                .map(|row| (row.folder.id, row.folder.name.clone()))
-                                .collect();
-                            if targets.is_empty() {
-                                ui.label("No other folders. Use Refresh folders first.");
-                            }
-                            let selected = targets
-                                .iter()
-                                .find(|(id, _)| Some(*id) == self.move_target)
-                                .map(|(_, name)| name.clone())
-                                .unwrap_or_else(|| "Select a folder".to_owned());
-                            egui::ComboBox::from_label("Folder")
-                                .selected_text(selected)
-                                .show_ui(ui, |ui| {
-                                    for (id, name) in targets {
-                                        ui.selectable_value(&mut self.move_target, Some(id), name);
-                                    }
-                                });
-                            if ui
-                                .add_enabled(self.move_target.is_some(), egui::Button::new("Move"))
-                                .clicked()
-                            {
-                                do_move = true;
-                            }
+                            do_move = true;
                         }
                     }
                 });

@@ -306,10 +306,11 @@ impl ImapClient {
             if let Some((uids, overflow)) = parse_vanished(line) {
                 info.vanished.extend(uids);
                 info.vanished_overflow |= overflow;
-            } else if line.starts_with("* ") && line.contains("FETCH (") {
-                if let (Some(uid), Some(flags)) = (uid_from(line), flags_from(line)) {
-                    info.flag_updates.push((uid, flags));
-                }
+            } else if line.starts_with("* ")
+                && line.contains("FETCH (")
+                && let (Some(uid), Some(flags)) = (uid_from(line), flags_from(line))
+            {
+                info.flag_updates.push((uid, flags));
             }
         }
         Ok(info)

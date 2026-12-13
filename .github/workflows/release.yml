@@ -38,10 +38,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-release-
       - name: Linux build libraries
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
-            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libdbus-1-dev
+        run: bash tools/dev/apt-ci.sh
       - name: Build
         run: cargo build --release --workspace
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

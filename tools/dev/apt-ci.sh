@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Install the Linux build libraries on a GitHub Ubuntu runner.
+#
+# The runner image can include a Microsoft apt source that returns 403 for the current Ubuntu
+# release, which makes `apt-get update` fail before any package is installed. Remove those
+# sources, retry transient mirror failures, then install the GTK/wayland/X11 and Secret Service
+# development packages the workspace needs.
+set -euo pipefail
+
+sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \
+  \( -iname '*microsoft*' -o -iname '*azure*' \) -delete 2>/dev/null || true
+echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' \
+  | sudo tee /etc/apt/apt.conf.d/80-corvid-ci >/dev/null
+sudo apt-get update
+sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+  libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libdbus-1-dev
