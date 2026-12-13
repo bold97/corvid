@@ -34,7 +34,7 @@ The demo store lives under `apps/corvid-gpui/target/corvid-gpui-data`. Override 
 Linux needs the egui build packages plus:
 
 ```bash
-sudo apt-get install libfontconfig-dev libfreetype-dev libxkbcommon-dev \
+sudo apt-get install libfontconfig1-dev libfreetype-dev libxkbcommon-dev \
   libxkbcommon-x11-dev libxcb1-dev
 ```
 

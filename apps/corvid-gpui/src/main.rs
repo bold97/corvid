@@ -1812,7 +1812,7 @@ fn main() {
                     ..Default::default()
                 }),
                 app_id: Some("corvid".to_owned()),
-                window_min_size: Some(size(px(980.), px(620.))),
+                window_min_size: Some(size(px(1080.), px(640.))),
                 ..Default::default()
             },
             |_, cx| cx.new(|_| app),
