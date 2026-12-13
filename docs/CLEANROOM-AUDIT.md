@@ -1,7 +1,7 @@
 # Clean-room audit — Gmail public UI study and shell
 
 Date: 2026-12-13
-Audited commit: `99e74cf` (shell work in `2f5eb76` and `134c1ae`)
+Audited commit: `0507f49` (shell work in `c7a56fe` and `4d91ce4`)
 Reviewer: independent fresh-context AI reviewer with read-only access to the public repository.
 The reviewer did not open the private study workspace (`~/corvid-study`), access Gmail, or use an
 external account. This is an AI review, not a legal opinion, and it is not a substitute for a human

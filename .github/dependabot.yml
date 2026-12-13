@@ -1,0 +1,44 @@
+# Dependabot: proposes updates to the workflows' actions and the Rust crates. Kept quiet: once a
+# week, minor and patch updates grouped, at most two or three open at a time, and a release a week
+# old before it is proposed. Security updates are grouped the same way. Every pull request runs CI
+# like any other.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Dependencies
+    labels: [dependencies]
+    groups:
+      actions:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Dependencies
+    labels: [dependencies]
+    groups:
+      crates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      crates-security:
+        applies-to: security-updates
+        update-types: [minor, patch]

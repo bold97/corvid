@@ -221,6 +221,11 @@ Each release's notes come from its section here.
 - MIME robustness: a deterministic generated test builds 300 malformed messages from header,
   boundary, transfer-encoding, encoded-word, NUL, and Unicode fragments and asserts the parser
   never panics. It is not coverage-guided fuzzing.
+- CI and PR automation: the repository now runs a pinned-action CI matrix (Ubuntu checks plus
+  Windows/Ubuntu/macOS builds and tests), CodeQL for Rust and Actions, dependency review on pull
+  requests, OpenSSF Scorecard, cargo-audit, and weekly grouped Dependabot updates. A pull-request
+  template records verification and clean-room/security checks. The repository is
+  `https://github.com/bold97/corvid`, and commits use Ryan <bold9780@qq.com>.
 - Remove account: File → **Remove current account...** asks for confirmation, refuses while a
   sync/watch/send/flag/delete/move is running, deletes the account's rows (folders, messages,
   rules, settings by cascade), removes EML files no other account still references, and clears

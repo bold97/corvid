@@ -7,7 +7,7 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.85"
 license = "GPL-3.0-or-later"
-repository = "https://example.invalid/corvid" # TODO: replace before public release
+repository = "https://github.com/bold97/corvid"
 
 [workspace.dependencies]
 eframe = "0.37"

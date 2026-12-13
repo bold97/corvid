@@ -13,7 +13,7 @@ affiliated with Foxmail, Tencent, or any other mail client.
       formats, or decompiled material from the reference client.
 - [ ] No disassembly, decompilation, debugger attachment, patching, or license/DRM bypass was used.
 - [x] An independent fresh-context AI reviewer audited the public tree and screenshots on
-      2026-12-13 at commit `99e74cf`: CLEAN WITH NOTES. See `docs/CLEANROOM-AUDIT.md`. It did not
+      2026-12-13 at commit `0507f49`: CLEAN WITH NOTES. See `docs/CLEANROOM-AUDIT.md`. It did not
       review the private study log and is not a legal opinion.
 - [ ] A human independent reviewer audits the specs against the private study log.
 - [ ] Dependency licenses are compatible with GPL-3.0-or-later; `ATTRIBUTION.md` is current.

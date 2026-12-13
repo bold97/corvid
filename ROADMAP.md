@@ -101,7 +101,7 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - 🔄 `tools/dev/package-linux.sh` builds a Linux archive with a SHA-256 checksum; Windows/macOS installers, signing, and notarization are pending.
 - 📋 Platform modules for tray, notifications, keychain, default client.
-- 📋 CI matrix and release pipeline.
+- 🔄 CI matrix (Windows/Linux/macOS), CodeQL, dependency review, OpenSSF Scorecard, and Dependabot are configured; signing/notarization and the release pipeline remain.
 
 ## M9 — Public release
 

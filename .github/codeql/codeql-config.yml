@@ -1,0 +1,9 @@
+# CodeQL's configuration (codeql.yml reads it for every language).
+#
+# Rust is analysed without a build (build-mode: none). Third-party build output, private study
+# material, and the local lab are not part of the shipped application.
+paths-ignore:
+  - target
+  - tools/lab
+  - .claude
+  - docs/screenshots

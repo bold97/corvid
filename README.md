@@ -1,5 +1,9 @@
 # Corvid (working name)
 
+[![CI](https://github.com/bold97/corvid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/bold97/corvid/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/bold97/corvid/badge)](https://securityscorecards.dev/viewer/?uri=github.com/bold97/corvid)
+
 A clean-room, cross-platform desktop email client in Rust + egui, built for people who want a
 familiar three-pane mail workflow without a proprietary client.
 
