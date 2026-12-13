@@ -18,8 +18,11 @@
 | `crates/core-security` | HTML sanitizer, attachment policy, TLS/injection guards |
 | `crates/core-secrets` | Password storage: OS keychain (Windows/macOS native; Linux keyutils + Secret Service) and an in-memory test store |
 | `crates/ui` | egui shell: window, folders, list, reader, composer, dialogs |
+| `apps/corvid-gpui` | GPUI 0.3 native shell: folders, list, reader, theme; standalone workspace |
+| `apps/corvid-tauri` | Tauri 2 host + static web UI; standalone workspace |
 
-Dependencies point inward: `ui` calls the core crates; core crates never depend on egui.
+Dependencies point inward: the shells call the core crates; core crates never depend on a UI
+toolkit.
 
 ## Data flow
 
@@ -185,6 +188,24 @@ Rules:
   flags refresh. The real Dovecot lab asserts a QRESYNC SELECT succeeds.
 - Remaining: device-code flow, re-auth prompt, POP3.
 
+## GPUI frontend
+
+`apps/corvid-gpui` is a standalone Cargo workspace using GPUI 0.3 and the X11/Wayland (or native
+Windows/macOS) platform backends.
+
+- GPUI is presentation only. It opens the same `Store`, parses EML with `corvid-core-mail`, runs
+  `corvid-core-security::sanitize_html`, and renders plain text. Raw HTML never enters the view.
+- Folder/list/read state and read/unread, flag, and soft-delete mutations go through
+  `corvid-core-store`. A first-run synthetic mailbox is imported through the normal MIME parser,
+  so the demo exercises real storage.
+- Default light palette with a runtime dark toggle; CJK text uses the platform's system font
+  (Noto Sans CJK on Linux, PingFang SC on macOS, Microsoft YaHei UI on Windows).
+- Wired today: folder switching, date-grouped list, reading, read/unread, star, soft delete,
+  reload, and a status line. Compose/send, search, IMAP sync/watch, attachments, settings, and
+  packaging remain.
+- `tools/dev/screenshot-gpui.sh` captures light and dark screenshots under Xvfb with software
+  Vulkan; `.github/workflows/gpui.yml` builds the app on Ubuntu, Windows, and macOS.
+
 ## Tauri frontend
 
 `apps/corvid-tauri` is a separate Cargo workspace so the egui workspace keeps building on hosts
@@ -299,6 +320,7 @@ Do not add all at once; review each.
 
 - M1: `rusqlite` (bundled), `mail-parser`, `encoding_rs`, `chardetng`.
 - M2: `tokio`, `rustls`, `imap`/custom protocol layer, `lettre`.
-- M3–M4: `eframe`/`egui` (already), `ammonia` (HTML sanitizer), `keyring`.
+- M3–M4: `eframe`/`egui` (already), `gpui` 0.3 for the native shell, `ammonia` (HTML sanitizer),
+  `keyring`.
 - M5: `jieba-rs` or FTS5 trigram, `vcard`.
 - M7: `cargo-fuzz`, `cargo-deny`, `cargo-audit`.

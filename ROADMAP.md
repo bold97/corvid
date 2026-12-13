@@ -69,6 +69,18 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 - 📋 IMAP sync/watch, SMTP send, attachment save, account/settings management, and packaging in the Tauri shell.
 - 📋 Screenshot matrix for the web UI at 100/125/150/200% DPI, light/dark, zh/en.
 
+## M3c — GPUI native frontend
+
+- 🔄 GPUI 0.3 native app (`apps/corvid-gpui`) over the shared mail core: light-default
+  sidebar/list/reader, date groups, dark toggle, read/unread, star, soft delete, and reload.
+- ✅ First-run synthetic demo imported through the real MIME parser and SQLite store; HTML is
+  sanitized to plain text.
+- ✅ X11/Wayland backends; CI builds on Linux, Windows, and macOS; light/dark screenshots under
+  Xvfb + lavapipe.
+- 📋 Compose/send, search, IMAP sync/watch, attachment saving, account settings, keyboard
+  navigation, packaging, and a DPI/locale screenshot matrix.
+- 📋 Make GPUI a required branch-protection check after the first green PR.
+
 ## M4 — Read, compose, attachments
 
 - ✅ HTML mail: `ammonia` allowlist sanitization (no scripts/forms/frames/media), http/https/mailto links only, remote content reported and stripped; sanitized text and a non-clickable link list rendered in the reader.

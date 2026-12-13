@@ -4,14 +4,35 @@
 [![CodeQL](https://github.com/bold97/corvid/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/bold97/corvid/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/bold97/corvid/badge)](https://securityscorecards.dev/viewer/?uri=github.com/bold97/corvid)
 
-A clean-room, cross-platform desktop email client with a Rust mail core and two frontends: an
-egui desktop shell and a new Tauri + web UI. It is built for people who want a familiar mail
-workflow without a proprietary client.
+A clean-room, cross-platform desktop email client with a Rust mail core and three frontends:
+a new GPUI native shell, the original egui shell, and a Tauri + web UI. It is built for people who
+want a familiar mail workflow without a proprietary client.
 
 > **Working name.** "Corvid" is a codename. Run a trademark search before any public release.
 > The project is not affiliated with Foxmail, Tencent, or any other mail client.
 
-## Tauri + web UI (new)
+## GPUI native UI (new)
+
+![GPUI light](docs/screenshots/gpui-main-light.png)
+
+The newest shell lives in [`apps/corvid-gpui`](apps/corvid-gpui): [GPUI](https://crates.io/crates/gpui)
+0.3, Zed's GPU-accelerated UI library, over the same Rust mail core. It defaults to a light theme,
+groups the list by date, and has a dark mode. Folder switching, message opening, read/unread,
+star, soft delete, and reload all write through `corvid-core-store`; HTML is sanitized to plain
+text before the reader sees it. A synthetic mailbox is seeded into SQLite on first run.
+
+```bash
+cargo run --manifest-path apps/corvid-gpui/Cargo.toml
+```
+
+Linux additionally needs `libfontconfig-dev libfreetype-dev libxkbcommon-dev
+libxkbcommon-x11-dev libxcb1-dev`; X11 and Wayland backends are both built. Compose, search, IMAP
+sync, attachments, and packaging are not wired in this shell yet, and the buttons say so instead
+of pretending to send.
+
+![GPUI dark](docs/screenshots/gpui-main-dark.png)
+
+## Tauri + web UI
 
 ![Tauri list](docs/screenshots/tauri-list-light.png)
 
@@ -109,7 +130,7 @@ evidence. See [ROADMAP.md](ROADMAP.md) M0 and [docs/CLEANROOM.md](docs/CLEANROOM
 
 - Cross-platform: Windows, macOS, Linux from one codebase, with small platform modules where
   needed.
-- egui shell and a Tauri + web shell over one Rust mail core; HTML mail is rendered as sanitized
+- GPUI, egui, and Tauri + web shells over one Rust mail core; HTML mail is rendered as sanitized
   text for now, with a sandboxed rich-text view later.
 - IMAP/SMTP/POP3, MIME, local EML/Maildir + SQLite, full-text search, rules, contacts.
 - Clean room: only public standards, public docs, and black-box observation of a licensed

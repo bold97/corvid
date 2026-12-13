@@ -84,4 +84,4 @@ affiliated with Foxmail, Tencent, or any other mail client.
 - No lawyer has reviewed this checklist.
 - The Gmail/QQ Mail public-UI studies and the implementations were done in the same sessions.
   The fresh-context AI audit found no copied expression, but a human clean-room audit of the
-  specs and the new Tauri UI against the private study log is still required.
+  specs and the UI shells against the private study log is still required.

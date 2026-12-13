@@ -284,3 +284,10 @@ Each release's notes come from its section here.
   `docs/screenshots/`; `docs/RELEASE.md` and `docs/LEGAL-REVIEW.md` record the signing, legal,
   trademark, and clean-room gates. No signing keys, notarization, updater, or legal sign-off
   exist yet.
+- GPUI native shell (`apps/corvid-gpui`): a standalone GPUI 0.3 workspace over the same core
+  crates, with a light-default three-pane UI, date-grouped list, dark toggle, reading, read/unread,
+  star, soft delete, and reload. A synthetic mailbox is imported through the real MIME parser and
+  SQLite store on first run; HTML is sanitized to plain text. X11 and Wayland backends are enabled;
+  `tools/dev/screenshot-gpui.sh` captures light/dark screenshots under Xvfb + lavapipe, and
+  `.github/workflows/gpui.yml` builds Linux, Windows, and macOS. Compose, search, IMAP sync, and
+  packaging remain unwired in this shell.

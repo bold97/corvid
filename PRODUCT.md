@@ -3,8 +3,9 @@
 ## Platform
 
 Windows first, then macOS and Linux. One codebase; platform-specific code lives in small modules.
-No webview-based shell: the window, lists, dialogs, and composer are egui. HTML mail may use a
-sandboxed webview for the reading pane only (see `docs/ARCHITECTURE.md`).
+The primary shells are native (GPUI and egui); a Tauri + web shell is an additional experimental
+frontend. HTML mail may use a sandboxed webview for the reading pane only (see
+`docs/ARCHITECTURE.md`).
 
 ## Users
 
