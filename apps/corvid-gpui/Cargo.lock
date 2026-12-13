@@ -1197,7 +1197,7 @@ dependencies = [
  "corvid-core-store",
  "dirs 6.0.0",
  "gpui-kit",
- "jiff 0.2.46",
+ "jiff 1.1.0",
  "tempfile",
 ]
 
@@ -2222,7 +2222,7 @@ dependencies = [
  "html5ever 0.27.0",
  "instant",
  "itertools 0.14.0",
- "jiff 1.1.1",
+ "jiff 1.1.0",
  "lsp-types",
  "markdown",
  "markup5ever_rcdom",
@@ -2264,7 +2264,7 @@ dependencies = [
  "gpui-pre-sum-tree",
  "instant",
  "itertools 0.14.0",
- "jiff 1.1.1",
+ "jiff 1.1.0",
  "log",
  "lsp-types",
  "markdown",
@@ -2335,7 +2335,7 @@ dependencies = [
  "image",
  "inventory",
  "itertools 0.14.0",
- "jiff 1.1.1",
+ "jiff 1.1.0",
  "libc",
  "log",
  "lyon_path",
@@ -3818,12 +3818,12 @@ dependencies = [
 
 [[package]]
 name = "jiff"
-version = "1.1.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core 1.1.1",
- "jiff-static 1.1.1",
+ "jiff-static 1.1.0",
  "jiff-tzdb-platform 1.0.0",
  "js-sys",
  "log",
@@ -3866,9 +3866,9 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "1.1.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
  "jiff-core 1.1.1",
  "proc-macro2",
