@@ -5,7 +5,8 @@
 //!
 //! It syncs one seeded message from Dovecot over loopback plaintext, lists folders, sets
 //! `\Seen` through `UID STORE`, and checks that the next sync sees the flag without refetching
-//! the body. Ignored by default so CI without the lab stays green.
+//! the body. Dovecot advertises CONDSTORE/QRESYNC, so the second sync also exercises the
+//! mod-sequence path. Ignored by default so CI without the lab stays green.
 
 use corvid_core_store::sync::{refresh_folders, sync_account, update_flags};
 use corvid_core_store::{Credential, Store};
@@ -40,6 +41,14 @@ fn syncs_flags_and_lists_folders_on_real_dovecot() {
     let report =
         sync_account(&store, account, inbox, &settings, "secret", "INBOX", 100).expect("sync");
     assert_eq!(report.imported, 1, "seed the lab maildir with one message");
+    assert!(
+        store
+            .get_folder_sync(inbox)
+            .expect("state")
+            .highest_modseq
+            .is_some(),
+        "Dovecot should report HIGHESTMODSEQ for the CONDSTORE path"
+    );
     let mut messages = store.list_messages(inbox, 10).expect("list");
     let message = messages.remove(0);
     assert_eq!(message.subject, "Plain hello");
@@ -58,6 +67,7 @@ fn syncs_flags_and_lists_folders_on_real_dovecot() {
     let report =
         sync_account(&store, account, inbox, &settings, "secret", "INBOX", 100).expect("resync");
     assert_eq!(report.fetched, 0, "the message was already fetched");
+    assert!(report.qresync, "Dovecot should accept the QRESYNC SELECT");
     let updated = store
         .get_message(message.id)
         .expect("get")

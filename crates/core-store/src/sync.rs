@@ -40,6 +40,8 @@ pub struct SyncReport {
     pub expunged: usize,
     /// New messages matched by a rule.
     pub filed: usize,
+    /// The sync used a QRESYNC SELECT (incremental changes since the saved mod-sequence).
+    pub qresync: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -292,6 +294,9 @@ fn connect_and_login(
 /// * First sync: `UID SEARCH ALL`.
 /// * Later syncs: `UID SEARCH UID <last_uid+1>:*`.
 /// * A changed `UIDVALIDITY` clears the local UID cursor and resyncs the mailbox.
+/// * With CONDSTORE/QRESYNC, the folder's saved mod-sequence drives an incremental SELECT or
+///   `CHANGEDSINCE` flag fetch instead of scanning every message; QRESYNC `VANISHED` removes
+///   expunged local rows.
 /// * Up to `limit` new messages are fetched per run, oldest first, so the cursor advances without
 ///   skipping a UID. `limit == 0` fetches nothing.
 pub fn sync_folder(
@@ -302,13 +307,72 @@ pub fn sync_folder(
     mailbox: &str,
     limit: usize,
 ) -> Result<SyncReport, SyncError> {
-    let selection = client.select(mailbox)?;
     let previous = store.get_folder_sync(folder_id)?;
+    let capabilities = client.capability().unwrap_or_default();
+    let has = |name: &str| {
+        capabilities
+            .iter()
+            .any(|capability| capability.eq_ignore_ascii_case(name))
+    };
+    let condstore = has("CONDSTORE") || has("QRESYNC");
+    // QRESYNC needs a previous mod-sequence for this UID space. Without one, a CONDSTORE
+    // SELECT still records HIGHESTMODSEQ for the next run.
+    let qresync_request = if has("QRESYNC") && has("ENABLE") {
+        previous.uidvalidity.zip(previous.highest_modseq)
+    } else {
+        None
+    };
+
+    let mut qresync = None;
+    let selection = if let Some((uidvalidity, modseq)) = qresync_request {
+        match client
+            .enable("QRESYNC")
+            .and_then(|()| client.select_qresync(mailbox, uidvalidity, modseq))
+        {
+            Ok(info) => {
+                let selection = info.select.clone();
+                qresync = Some(info);
+                selection
+            }
+            // A server may advertise QRESYNC but refuse this mailbox; a plain SELECT still works.
+            Err(_) => client.select(mailbox)?,
+        }
+    } else if condstore {
+        client.select_condstore(mailbox)?
+    } else {
+        client.select(mailbox)?
+    };
+
     let resynced = match (previous.uidvalidity, selection.uidvalidity) {
         (Some(previous), Some(current)) => previous != current,
         _ => false,
     };
     let start_uid = if resynced { 0 } else { previous.last_uid };
+    let mut report = SyncReport {
+        resynced,
+        last_uid: start_uid,
+        qresync: qresync.is_some(),
+        ..SyncReport::default()
+    };
+
+    // The QRESYNC SELECT response already lists expunges and flag changes since the saved
+    // mod-sequence; no full UID or flag scan is needed.
+    if let Some(info) = qresync.as_ref() {
+        if !resynced {
+            if info.vanished_overflow {
+                let present = client.search_all_uids()?;
+                report.expunged += store.retain_server_uids(account_id, folder_id, &present)?;
+            } else if !info.vanished.is_empty() {
+                report.expunged +=
+                    store.delete_messages_by_uid(account_id, folder_id, &info.vanished)?;
+            }
+            for (uid, flags) in &info.flag_updates {
+                if store.set_flags_for_uid(account_id, folder_id, *uid, flags)? {
+                    report.flags_synced += 1;
+                }
+            }
+        }
+    }
 
     let mut uids = if start_uid == 0 {
         client.search_all_uids()?
@@ -326,11 +390,6 @@ pub fn sync_folder(
         uids.truncate(limit);
     }
 
-    let mut report = SyncReport {
-        resynced,
-        last_uid: start_uid,
-        ..SyncReport::default()
-    };
     let mut highest = start_uid;
     // Rules are evaluated once per fetched message, so a move cannot trigger another rule.
     let rules = store.list_rules()?;
@@ -376,12 +435,25 @@ pub fn sync_folder(
         }
     }
 
-    // Refresh flags for every message the server still has. Best effort: a server that refuses
-    // the flags-only FETCH must not fail the sync after the bodies were stored.
-    if let Ok(updates) = client.fetch_flags_since(1) {
-        for (uid, flags) in updates {
-            store.set_flags_for_uid(account_id, folder_id, uid, &flags)?;
-            report.flags_synced += 1;
+    // QRESYNC already delivered flag changes in the SELECT response. Otherwise, with CONDSTORE,
+    // fetch only changes after the saved mod-sequence; fall back to a full flags fetch. Best
+    // effort: a server that refuses the flags-only FETCH must not fail the sync after the bodies
+    // were stored.
+    let qresync_refreshed_flags = qresync.is_some() && !resynced;
+    if !qresync_refreshed_flags {
+        let changed = if condstore && !resynced {
+            previous
+                .highest_modseq
+                .and_then(|modseq| client.fetch_flags_changed_since(modseq).ok())
+        } else {
+            None
+        };
+        if let Some(updates) = changed.or_else(|| client.fetch_flags_since(1).ok()) {
+            for (uid, flags) in updates {
+                if store.set_flags_for_uid(account_id, folder_id, uid, &flags)? {
+                    report.flags_synced += 1;
+                }
+            }
         }
     }
 
@@ -393,11 +465,19 @@ pub fn sync_folder(
     } else {
         start_uid
     };
+    // Keep the newest mod-sequence for this UID space; a UIDVALIDITY reset discards the old one.
+    let highest_modseq = match (selection.highest_modseq, previous.highest_modseq) {
+        (Some(current), Some(previous)) if !resynced => Some(current.max(previous)),
+        (Some(current), _) => Some(current),
+        (None, Some(previous)) if !resynced => Some(previous),
+        _ => None,
+    };
     store.set_folder_sync(
         folder_id,
         selection.uidvalidity,
         selection.uidnext,
         persisted_last_uid,
+        highest_modseq,
     )?;
     Ok(report)
 }

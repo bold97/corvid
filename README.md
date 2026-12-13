@@ -18,8 +18,8 @@ reply, signatures, rules, folder actions, and sending follow the selected accoun
 SQLite + atomic EML storage), a store-backed egui three-pane shell, and the
 M2 protocol slice are in place: SMTP/IMAP over implicit TLS or STARTTLS, SMTP AUTH PLAIN/LOGIN,
 IMAP AUTHENTICATE PLAIN/LOGIN, UID SEARCH/FETCH, and `core-store::sync` importing fetched EML into
-the store, with incremental UID sync, UIDVALIDITY resync, flag refresh, EXPUNGE cleanup, and
-IMAP IDLE watch. The
+the store, with incremental UID sync, UIDVALIDITY resync, CONDSTORE/QRESYNC flag and expunge
+updates, EXPUNGE cleanup, and IMAP IDLE watch. The
 UI can add an account and sync, or watch its INBOX until stopped (File → Add account & sync...);
 a watch streams progress and the toolbar's **Stop watching** button ends it. **Remember password**
 stores it in the OS keychain. **Send** in the

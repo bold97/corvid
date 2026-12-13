@@ -818,6 +818,137 @@ fn syncs_every_folder_over_one_connection() {
     handle.join().expect("server");
 }
 
+/// Fake IMAP server for the CONDSTORE/QRESYNC path.
+///
+/// Phase one advertises QRESYNC/CONDSTORE but has no saved mod-sequence, so the sync selects
+/// with CONDSTORE and records HIGHESTMODSEQ 50. Phase two answers `ENABLE` and a QRESYNC SELECT
+/// that reports UID 2 vanished and UID 1 flag-changed since mod-sequence 50.
+fn start_qresync_lab(
+    messages: Vec<(u32, Vec<u8>)>,
+    phase_two: bool,
+) -> (u16, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    let handle = thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("accept");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("timeout");
+        let mut reader = BufReader::new(stream.try_clone().expect("clone"));
+        let mut writer = stream;
+        writer
+            .write_all(b"* OK fake IMAP ready\r\n")
+            .expect("greeting");
+
+        loop {
+            let mut line = String::new();
+            let read = reader.read_line(&mut line).expect("read");
+            if read == 0 {
+                break;
+            }
+            let line = line.trim_end_matches(['\r', '\n']).to_owned();
+            let Some((tag, command)) = line.split_once(' ') else {
+                continue;
+            };
+            let upper = command.to_ascii_uppercase();
+
+            if upper.starts_with("CAPABILITY") {
+                writer
+                    .write_all(
+                        format!(
+                            "* CAPABILITY IMAP4rev1 ENABLE QRESYNC CONDSTORE\r\n{tag} OK done\r\n"
+                        )
+                        .as_bytes(),
+                    )
+                    .expect("capabilities");
+            } else if upper.starts_with("ENABLE QRESYNC") {
+                writer
+                    .write_all(format!("* ENABLED QRESYNC\r\n{tag} OK done\r\n").as_bytes())
+                    .expect("enable");
+            } else if upper.starts_with("SELECT") && upper.contains("QRESYNC") {
+                assert!(phase_two);
+                assert_eq!(command, "SELECT \"INBOX\" (QRESYNC (7 50))");
+                writer
+                    .write_all(
+                        format!(
+                            "* 2 EXISTS\r\n* OK [UIDVALIDITY 7] UIDs valid\r\n* OK [UIDNEXT 4] next\r\n* OK [HIGHESTMODSEQ 60] highest\r\n* VANISHED (EARLIER) 2\r\n* 1 FETCH (UID 1 FLAGS (\\Seen \\Flagged) MODSEQ (60))\r\n{tag} OK [READ-WRITE] selected\r\n"
+                        )
+                        .as_bytes(),
+                    )
+                    .expect("qresync select");
+            } else if upper.starts_with("SELECT") {
+                assert!(!phase_two);
+                assert!(upper.contains("CONDSTORE"), "unexpected SELECT: {command}");
+                writer
+                    .write_all(
+                        format!(
+                            "* {} EXISTS\r\n* OK [UIDVALIDITY 7] UIDs valid\r\n* OK [UIDNEXT 4] next\r\n* OK [HIGHESTMODSEQ 50] highest\r\n{tag} OK [READ-WRITE] selected\r\n",
+                            messages.len()
+                        )
+                        .as_bytes(),
+                    )
+                    .expect("select");
+            } else if upper.starts_with("UID SEARCH") {
+                let uids = search_uids(&messages, command);
+                let list = uids
+                    .iter()
+                    .map(|uid| uid.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                writer
+                    .write_all(format!("* SEARCH {list}\r\n{tag} OK done\r\n").as_bytes())
+                    .expect("search");
+            } else if upper.starts_with("UID FETCH")
+                && upper.contains("FLAGS")
+                && !upper.contains("BODY")
+            {
+                assert!(!phase_two, "QRESYNC must not fetch every message's flags");
+                let mut response = String::new();
+                for (index, (uid, _)) in messages.iter().enumerate() {
+                    response.push_str(&format!(
+                        "* {} FETCH (UID {} FLAGS (\\Seen))\r\n",
+                        index + 1,
+                        uid
+                    ));
+                }
+                response.push_str(&format!("{tag} OK done\r\n"));
+                writer
+                    .write_all(response.as_bytes())
+                    .expect("flags response");
+            } else if upper.starts_with("UID FETCH") {
+                for uid in fetch_uids(command) {
+                    let body = messages
+                        .iter()
+                        .find(|(message_uid, _)| *message_uid == uid)
+                        .map(|(_, body)| body)
+                        .expect("fetch body");
+                    let head = format!(
+                        "* 1 FETCH (UID {uid} FLAGS (\\Seen) RFC822.SIZE {} BODY[] {{{}}}\r\n",
+                        body.len(),
+                        body.len()
+                    );
+                    writer.write_all(head.as_bytes()).expect("fetch head");
+                    writer.write_all(body).expect("fetch body");
+                    writer.write_all(b")\r\n").expect("fetch tail");
+                }
+                writer
+                    .write_all(format!("{tag} OK FETCH completed\r\n").as_bytes())
+                    .expect("fetch ok");
+            } else if upper.starts_with("LOGOUT") {
+                writer
+                    .write_all(format!("* BYE bye\r\n{tag} OK done\r\n").as_bytes())
+                    .expect("logout");
+                break;
+            } else {
+                writer
+                    .write_all(format!("{tag} OK done\r\n").as_bytes())
+                    .expect("ok");
+            }
+        }
+    });
+    (port, handle)
+}
+
 fn open_store() -> (tempfile::TempDir, Store, i64, i64) {
     let dir = tempdir().expect("temp dir");
     let store = Store::open(dir.path().join("mail.db"), dir.path().join("eml")).expect("store");
@@ -1029,6 +1160,46 @@ fn updates_existing_message_flags() {
         .expect("html");
     assert!(plain.flags.contains(&"\\Flagged".to_owned()));
     assert!(html.flags.is_empty());
+    second_handle.join().expect("second server");
+}
+
+#[test]
+fn qresync_removes_vanished_messages_and_updates_changed_flags() {
+    let messages = vec![
+        (1, fixture("plain.eml")),
+        (2, fixture("html.eml")),
+        (3, fixture("attachment.eml")),
+    ];
+    let (first_port, first_handle) = start_qresync_lab(messages.clone(), false);
+    let (_dir, store, account, inbox) = open_store();
+    let first = sync_account_at(&store, account, inbox, first_port);
+    assert_eq!(first.imported, 3);
+    assert_eq!(
+        store.get_folder_sync(inbox).expect("state").highest_modseq,
+        Some(50)
+    );
+    first_handle.join().expect("first server");
+
+    let (second_port, second_handle) = start_qresync_lab(messages, true);
+    let second = sync_account_at(&store, account, inbox, second_port);
+    assert!(!second.resynced);
+    assert!(second.qresync);
+    assert_eq!(second.fetched, 0);
+    assert_eq!(second.expunged, 1);
+    assert_eq!(second.flags_synced, 1);
+
+    let messages = store.list_messages(inbox, 10).expect("list");
+    assert_eq!(messages.len(), 2);
+    assert!(messages.iter().all(|message| message.uid != Some(2)));
+    let plain = messages
+        .iter()
+        .find(|message| message.subject == "Plain hello")
+        .expect("plain");
+    assert!(plain.flags.contains(&"\\Flagged".to_owned()));
+    assert_eq!(
+        store.get_folder_sync(inbox).expect("state").highest_modseq,
+        Some(60)
+    );
     second_handle.join().expect("second server");
 }
 

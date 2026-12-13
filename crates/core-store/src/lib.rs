@@ -121,6 +121,8 @@ pub struct FolderSync {
     pub uidnext: Option<u32>,
     pub last_uid: u32,
     pub last_sync_at: Option<String>,
+    /// CONDSTORE/QRESYNC mod-sequence of the last successful sync.
+    pub highest_modseq: Option<u64>,
 }
 
 pub struct Store {
@@ -180,7 +182,8 @@ impl Store {
                 uidvalidity INTEGER,
                 uidnext INTEGER,
                 last_uid INTEGER NOT NULL DEFAULT 0,
-                last_sync_at TEXT
+                last_sync_at TEXT,
+                highest_modseq INTEGER
             );
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -280,6 +283,7 @@ impl Store {
         )?;
         self.ensure_column("account_settings", "signature", "TEXT NOT NULL DEFAULT ''")?;
         self.ensure_column("messages", "deleted_at", "TEXT")?;
+        self.ensure_column("folder_sync", "highest_modseq", "INTEGER")?;
         self.ensure_column(
             "account_settings",
             "auth_kind",
@@ -977,22 +981,48 @@ impl Store {
         Ok(deleted)
     }
 
+    /// Delete specific server UIDs (QRESYNC `VANISHED`). Messages without a UID — local drafts
+    /// and imported EML — are never touched. Runs in one transaction.
+    pub fn delete_messages_by_uid(
+        &self,
+        account_id: i64,
+        folder_id: i64,
+        uids: &[u32],
+    ) -> Result<usize, StoreError> {
+        if uids.is_empty() {
+            return Ok(0);
+        }
+        let transaction = self.conn.unchecked_transaction()?;
+        let mut deleted = 0;
+        for uid in uids {
+            deleted += transaction.execute(
+                "DELETE FROM messages
+                 WHERE account_id = ?1 AND folder_id = ?2 AND uid = ?3",
+                params![account_id, folder_id, i64::from(*uid)],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(deleted)
+    }
+
     pub fn get_folder_sync(&self, folder_id: i64) -> Result<FolderSync, StoreError> {
         let sync = self
             .conn
             .query_row(
-                "SELECT uidvalidity, uidnext, last_uid, last_sync_at
+                "SELECT uidvalidity, uidnext, last_uid, last_sync_at, highest_modseq
                  FROM folder_sync WHERE folder_id = ?1",
                 params![folder_id],
                 |row| {
                     let uidvalidity: Option<i64> = row.get(0)?;
                     let uidnext: Option<i64> = row.get(1)?;
                     let last_uid: i64 = row.get(2)?;
+                    let highest_modseq: Option<i64> = row.get(4)?;
                     Ok(FolderSync {
                         uidvalidity: uidvalidity.and_then(|value| u32::try_from(value).ok()),
                         uidnext: uidnext.and_then(|value| u32::try_from(value).ok()),
                         last_uid: u32::try_from(last_uid).unwrap_or(0),
                         last_sync_at: row.get(3)?,
+                        highest_modseq: highest_modseq.and_then(|value| u64::try_from(value).ok()),
                     })
                 },
             )
@@ -1006,20 +1036,24 @@ impl Store {
         uidvalidity: Option<u32>,
         uidnext: Option<u32>,
         last_uid: u32,
+        highest_modseq: Option<u64>,
     ) -> Result<(), StoreError> {
         self.conn.execute(
-            "INSERT INTO folder_sync (folder_id, uidvalidity, uidnext, last_uid, last_sync_at)
-             VALUES (?1, ?2, ?3, ?4, datetime('now'))
+            "INSERT INTO folder_sync (
+                folder_id, uidvalidity, uidnext, last_uid, last_sync_at, highest_modseq
+             ) VALUES (?1, ?2, ?3, ?4, datetime('now'), ?5)
              ON CONFLICT(folder_id) DO UPDATE SET
                 uidvalidity = excluded.uidvalidity,
                 uidnext = excluded.uidnext,
                 last_uid = excluded.last_uid,
-                last_sync_at = excluded.last_sync_at",
+                last_sync_at = excluded.last_sync_at,
+                highest_modseq = excluded.highest_modseq",
             params![
                 folder_id,
                 uidvalidity.map(i64::from),
                 uidnext.map(i64::from),
-                i64::from(last_uid)
+                i64::from(last_uid),
+                highest_modseq.and_then(|value| i64::try_from(value).ok())
             ],
         )?;
         Ok(())

@@ -399,12 +399,13 @@ fn tracks_folder_sync_and_message_flags() {
     assert!(default_sync.uidvalidity.is_none());
 
     store
-        .set_folder_sync(inbox, Some(7), Some(43), 42)
+        .set_folder_sync(inbox, Some(7), Some(43), 42, Some(99))
         .expect("set sync");
     let sync = store.get_folder_sync(inbox).expect("sync");
     assert_eq!(sync.uidvalidity, Some(7));
     assert_eq!(sync.uidnext, Some(43));
     assert_eq!(sync.last_uid, 42);
+    assert_eq!(sync.highest_modseq, Some(99));
     assert!(sync.last_sync_at.is_some());
 }
 

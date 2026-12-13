@@ -208,6 +208,13 @@ Each release's notes come from its section here.
 - HTML sanitizer corpus: 22 malicious payloads (scripts, event handlers, `javascript:`/`data:`
   URLs, forms, frames, media, CSS injection, encoded schemes) assert the sanitizer removes
   forbidden tags/attributes and keeps only safe links.
+- CONDSTORE/QRESYNC: `folder_sync` stores `highest_modseq`. The first sync records it with
+  `SELECT (CONDSTORE)`; later syncs `ENABLE QRESYNC` and select from the saved
+  `(UIDVALIDITY, modseq)`, removing `VANISHED` UIDs and applying changed flags from the SELECT
+  response. Without QRESYNC, `CHANGEDSINCE` limits flag refreshes; an oversized VANISHED range
+  falls back to a full UID-list compare. `SyncReport::qresync` reports which path ran. The fake
+  server covers vanished/changed flags, and the real Dovecot 2.4 lab confirms QRESYNC is accepted
+  and the mod-sequence is persisted.
 - Release tooling and docs: `tools/dev/package-linux.sh` builds a versioned Linux archive with a
   SHA-256 checksum; `tools/dev/screenshot.sh` captures the demo window under Xvfb into
   `docs/screenshots/`; `docs/RELEASE.md` and `docs/LEGAL-REVIEW.md` record the signing, legal,

@@ -60,7 +60,8 @@ Suggested tables:
 
 - `accounts(id, address, display_name, incoming_kind, incoming_host, incoming_port, incoming_tls,
   outgoing_kind, outgoing_host, outgoing_port, outgoing_tls, auth_kind, created_at)`
-- `folders(id, account_id, name, delimiter, role, uidvalidity, uidnext, highest_modseq)`
+- `folders(id, account_id, name, delimiter, role)`
+- `folder_sync(folder_id, uidvalidity, uidnext, last_uid, last_sync_at, highest_modseq)`
 - `messages(id, account_id, folder_id, uid, message_id, subject, from_json, to_json, date,
   size, flags, eml_path, thread_id, search_text)`
 - `attachments(id, message_id, name, mime, size, path, content_id)`
@@ -82,8 +83,9 @@ Rules:
 
 - Per account: one scheduler, one connection pool, per-folder state.
 - IMAP: `CAPABILITY`, `LOGIN`/`AUTHENTICATE`, `SELECT`, `FETCH`, `IDLE`, `STORE`, `EXPUNGE`;
-  `UIDVALIDITY` and `UIDNEXT` are persisted; `QRESYNC`/`CONDSTORE` where available; a full resync
-  when `UIDVALIDITY` changes.
+  `UIDVALIDITY`, `UIDNEXT`, and `HIGHESTMODSEQ` are persisted; `CONDSTORE` limits flag refreshes
+  to `CHANGEDSINCE`, `QRESYNC` delivers `VANISHED` UIDs, and a changed `UIDVALIDITY` forces a full
+  resync.
 - Offline: queue outgoing mail and flag changes; replay on reconnect; idempotent operations.
 - Conflicts: server wins for flags; local unsent drafts are never dropped silently.
 - Rate limits/backoff: per-host; respect `NO`/`BYE`/`UNAVAILABLE`; no busy loop.
@@ -91,8 +93,9 @@ Rules:
 ### Implemented (M2 slice)
 
 - `ImapClient` supports implicit TLS and STARTTLS (rustls + webpki-roots), AUTHENTICATE
-  PLAIN/XOAUTH2, LOGIN, UID SEARCH ALL, and one-UID FETCH with length-delimited literal parsing
-  (flags, size, raw RFC 822).
+  PLAIN/XOAUTH2, LOGIN, UID SEARCH ALL, one-UID and batched FETCH with length-delimited literal
+  parsing (flags, size, raw RFC 822), `ENABLE`, `SELECT (CONDSTORE)`, `SELECT (QRESYNC ...)`, and
+  `CHANGEDSINCE` flag fetches.
 - `SmtpClient` supports AUTH XOAUTH2 too. Both XOAUTH2 implementations use the SASL continuation
   form, abort a server error challenge with an empty line, and never put the access token in an
   error message.
@@ -117,15 +120,17 @@ Rules:
   storage, and account UI are the remaining OAuth2 work.
 - `core-store::sync::sync_account` reads the saved IMAP settings, connects with TLS/STARTTLS, logs
   in, and calls `sync_folder`.
-- `sync_folder` keeps per-folder state in `folder_sync` (`UIDVALIDITY`, `UIDNEXT`, `last_uid`).
-  The first sync searches all UIDs; later syncs use `UID SEARCH UID <last+1>:*`. A changed
-  `UIDVALIDITY` resets the cursor and does a full resync. A run takes the oldest new UIDs first,
-  up to `limit`, so the cursor advances without skipping; a failed fetch keeps the cursor at the
-  start for a retry. Flags are stored for new messages and refreshed for existing messages with
-  `UID FETCH 1:* (UID FLAGS)` (best effort). The reader toggles `\Seen`/`\Flagged` with
-  `UID STORE +FLAGS.SILENT` / `-FLAGS.SILENT` (separate commands, validated atoms) on a fresh
-  connection; the UI updates the row first and reverts it if the server refuses. Without a
-  saved password the toggle is local only.
+- `sync_folder` keeps per-folder state in `folder_sync` (`UIDVALIDITY`, `UIDNEXT`, `last_uid`,
+  `highest_modseq`). The first sync searches all UIDs; later syncs use `UID SEARCH UID
+  <last+1>:*`. A changed `UIDVALIDITY` resets the cursor and does a full resync. A run takes the
+  oldest new UIDs first, up to `limit`, so the cursor advances without skipping; a failed fetch
+  keeps the cursor at the start for a retry. With CONDSTORE, existing flags are refreshed with
+  `UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE <modseq>)`; with QRESYNC, the `SELECT` response itself
+  carries changed flags and `VANISHED` UIDs, so no full flag scan is needed (an oversized
+  VANISHED range falls back to comparing the server UID list). The reader toggles
+  `\Seen`/`\Flagged` with `UID STORE +FLAGS.SILENT` / `-FLAGS.SILENT` (separate commands,
+  validated atoms) on a fresh connection; the UI updates the row first and reverts it if the
+  server refuses. Without a saved password the toggle is local only.
 - The egui **Add account & sync** dialog saves the account and IMAP settings, then runs
   `sync_account` or `watch_account_until` in a background thread; the UI polls progress and
   refreshes. A watch runs until the toolbar's **Stop watching** button sets its stop flag; a
@@ -147,9 +152,11 @@ Rules:
 - `ImapClient::idle_until` keeps IDLE open across one-second read timeouts and checks a stop
   flag on each tick, so a long-lived watch stays responsive without a busy loop. It returns
   `IdleEvent::Cancelled` after leaving IDLE when the flag is set.
-- Deleting a message removes the local row (search triggers follow) and marks the server copy
-  `\Deleted` with `UID STORE` when possible; `EXPUNGE` is deliberately not sent, so the delete
-  is reversible on the server and cannot remove other clients' messages. Trash/undo is later.
+- Deleting a message soft-deletes the local row (`deleted_at`; list, search, and reader hide it)
+  and marks the server copy `\Deleted` with `UID STORE` when possible; `EXPUNGE` is deliberately
+  not sent, so the delete is reversible on the server and cannot remove other clients' messages.
+  **Undo delete** restores the row and removes `\Deleted`; a purge API permanently removes hidden
+  rows.
 - Moving a message prefers the MOVE extension; the fallback is COPY, `\Deleted`, and
   `UID EXPUNGE` only with UIDPLUS (never a mailbox-wide EXPUNGE). The local source row is deleted
   after a successful move and the destination fetches it on its next sync.
@@ -158,8 +165,7 @@ Rules:
 - Folder listing creates local rows from the server's LIST output. Roles come from special-use
   attributes (`\Sent`, `\Drafts`, ...), with a name fallback, and `\Noselect` entries are
   skipped; per-folder sync reuses `sync_folder`. Message deduplication is per account + folder,
-  so the same Message-ID in INBOX and Archive is two rows with independent UIDs/flags
-  (server-side MOVE/COPY is later).
+  so the same Message-ID in INBOX and Archive is two rows with independent UIDs/flags.
 - Rules are evaluated once per fetched message before import (first enabled match wins). A
   matching rule can choose the target folder (created on demand) and add `\Seen`/`\Flagged` to
   the server flags. Because evaluation happens once and never on its own output, a rule cannot
@@ -172,7 +178,12 @@ Rules:
   and deletes local rows whose UID is gone (`Store::retain_server_uids`, in a transaction).
   Messages without a UID (local drafts, imported EML) are never touched, and pruning is skipped
   after a UIDVALIDITY resync or a failed fetch, where the local UID set is not trustworthy.
-- Remaining: QRESYNC, batched FETCH, OAuth2.
+- QRESYNC/CONDSTORE: `sync_folder` records `HIGHESTMODSEQ` from a CONDSTORE SELECT. On the next
+  run it enables QRESYNC and selects from the saved `(UIDVALIDITY, modseq)`, applying `VANISHED`
+  deletions and changed flags from the SELECT response; `SyncReport::qresync` reports which path
+  ran. Servers without QRESYNC use CONDSTORE `CHANGEDSINCE` for flags; without CONDSTORE, a full
+  flags refresh. The real Dovecot lab asserts a QRESYNC SELECT succeeds.
+- Remaining: device-code flow, re-auth prompt, POP3.
 
 ## Security and TLS
 

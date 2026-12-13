@@ -1,4 +1,5 @@
-//! IMAP client with TLS, STARTTLS, AUTHENTICATE PLAIN/XOAUTH2, UID SEARCH, FETCH, and IDLE.
+//! IMAP client with TLS, STARTTLS, AUTHENTICATE PLAIN/XOAUTH2, UID SEARCH, FETCH, IDLE, and
+//! CONDSTORE/QRESYNC.
 //!
 //! Certificate verification is always on. Plain TCP is allowed only for loopback tests; AUTH over
 //! a remote plaintext connection is refused. Fetching one message at a time keeps the literal
@@ -41,6 +42,20 @@ pub struct SelectInfo {
     pub exists: usize,
     pub uidvalidity: Option<u32>,
     pub uidnext: Option<u32>,
+    /// Present when the server supports CONDSTORE/QRESYNC.
+    pub highest_modseq: Option<u64>,
+}
+
+/// Result of a QRESYNC `SELECT`: the mailbox state plus changes since the caller's mod-sequence.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct QResyncInfo {
+    pub select: SelectInfo,
+    /// UIDs expunged since the supplied mod-sequence (`VANISHED (EARLIER)`).
+    pub vanished: Vec<u32>,
+    /// True when a VANISHED range was too large to expand; the caller should compare UID lists.
+    pub vanished_overflow: bool,
+    /// Flags that changed since the supplied mod-sequence.
+    pub flag_updates: Vec<(u32, Vec<String>)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -248,18 +263,53 @@ impl ImapClient {
         validate_atom("mailbox", mailbox)?;
         let (status, lines) = self.command(&format!("SELECT {}", quote(mailbox)))?;
         self.check_status(&status, &lines)?;
+        Ok(parse_select_info(&lines))
+    }
 
-        let mut info = SelectInfo::default();
+    /// `SELECT` with the CONDSTORE parameter, so the server reports HIGHESTMODSEQ.
+    pub fn select_condstore(&mut self, mailbox: &str) -> Result<SelectInfo, ImapError> {
+        validate_atom("mailbox", mailbox)?;
+        let (status, lines) = self.command(&format!("SELECT {} (CONDSTORE)", quote(mailbox)))?;
+        self.check_status(&status, &lines)?;
+        Ok(parse_select_info(&lines))
+    }
+
+    /// Enable a server capability for this connection (`ENABLE QRESYNC`).
+    pub fn enable(&mut self, capability: &str) -> Result<(), ImapError> {
+        validate_atom("capability", capability)?;
+        let (status, lines) = self.command(&format!("ENABLE {capability}"))?;
+        self.check_status(&status, &lines)
+    }
+
+    /// `SELECT` with QRESYNC: the server reports messages expunged or flag-changed since
+    /// `modseq`. Call [`ImapClient::enable`] with `QRESYNC` first on this connection.
+    pub fn select_qresync(
+        &mut self,
+        mailbox: &str,
+        uidvalidity: u32,
+        modseq: u64,
+    ) -> Result<QResyncInfo, ImapError> {
+        validate_atom("mailbox", mailbox)?;
+        let (status, lines) = self.command(&format!(
+            "SELECT {} (QRESYNC ({} {}))",
+            quote(mailbox),
+            uidvalidity,
+            modseq
+        ))?;
+        self.check_status(&status, &lines)?;
+
+        let mut info = QResyncInfo {
+            select: parse_select_info(&lines),
+            ..QResyncInfo::default()
+        };
         for line in &lines {
-            let Some(rest) = line.strip_prefix("* ") else {
-                continue;
-            };
-            if let Some(count) = rest.strip_suffix(" EXISTS") {
-                info.exists = count.parse().unwrap_or(0);
-            } else if let Some(value) = bracket_value(rest, "UIDVALIDITY") {
-                info.uidvalidity = value.parse().ok();
-            } else if let Some(value) = bracket_value(rest, "UIDNEXT") {
-                info.uidnext = value.parse().ok();
+            if let Some((uids, overflow)) = parse_vanished(line) {
+                info.vanished.extend(uids);
+                info.vanished_overflow |= overflow;
+            } else if line.starts_with("* ") && line.contains("FETCH (") {
+                if let (Some(uid), Some(flags)) = (uid_from(line), flags_from(line)) {
+                    info.flag_updates.push((uid, flags));
+                }
             }
         }
         Ok(info)
@@ -438,18 +488,22 @@ impl ImapClient {
     pub fn fetch_flags_since(&mut self, uid: u32) -> Result<Vec<(u32, Vec<String>)>, ImapError> {
         let (status, lines) = self.command(&format!("UID FETCH {uid}:* (UID FLAGS)"))?;
         self.check_status(&status, &lines)?;
+        Ok(parse_flag_updates(&lines))
+    }
 
-        let mut updates = Vec::new();
-        for line in lines {
-            if !line.contains("FETCH (") {
-                continue;
-            }
-            let Some(uid) = uid_from(&line) else {
-                continue;
-            };
-            updates.push((uid, flags_from(&line).unwrap_or_default()));
-        }
-        Ok(updates)
+    /// Fetch only flags changed after `modseq` (CONDSTORE `CHANGEDSINCE`).
+    ///
+    /// The caller must have selected the mailbox with CONDSTORE/QRESYNC and have a mod-sequence
+    /// from that mailbox.
+    pub fn fetch_flags_changed_since(
+        &mut self,
+        modseq: u64,
+    ) -> Result<Vec<(u32, Vec<String>)>, ImapError> {
+        let (status, lines) = self.command(&format!(
+            "UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE {modseq})"
+        ))?;
+        self.check_status(&status, &lines)?;
+        Ok(parse_flag_updates(&lines))
     }
 
     /// Fetch several messages in one `UID FETCH`: UID, flags, size, and raw body per message.
@@ -752,6 +806,93 @@ fn bracket_value(line: &str, key: &str) -> Option<String> {
     let rest = &line[start..];
     let end = rest.find(']')?;
     Some(rest[..end].to_owned())
+}
+
+fn parse_select_info(lines: &[String]) -> SelectInfo {
+    let mut info = SelectInfo::default();
+    for line in lines {
+        let Some(rest) = line.strip_prefix("* ") else {
+            continue;
+        };
+        if let Some(count) = rest.strip_suffix(" EXISTS") {
+            info.exists = count.parse().unwrap_or(0);
+        } else if let Some(value) = bracket_value(rest, "UIDVALIDITY") {
+            info.uidvalidity = value.parse().ok();
+        } else if let Some(value) = bracket_value(rest, "UIDNEXT") {
+            info.uidnext = value.parse().ok();
+        } else if let Some(value) = bracket_value(rest, "HIGHESTMODSEQ") {
+            info.highest_modseq = value.parse().ok();
+        }
+    }
+    info
+}
+
+fn parse_flag_updates(lines: &[String]) -> Vec<(u32, Vec<String>)> {
+    let mut updates = Vec::new();
+    for line in lines {
+        if !line.contains("FETCH (") {
+            continue;
+        }
+        let Some(uid) = uid_from(line) else {
+            continue;
+        };
+        updates.push((uid, flags_from(line).unwrap_or_default()));
+    }
+    updates
+}
+
+/// Cap on UID ranges expanded from one VANISHED response. A larger set sets the overflow flag so
+/// the caller can compare the full server UID list instead of allocating a huge vector.
+const VANISHED_UID_LIMIT: usize = 10_000;
+
+/// Parse `* VANISHED (EARLIER) 1:3,7` into UIDs and an overflow flag.
+fn parse_vanished(line: &str) -> Option<(Vec<u32>, bool)> {
+    let rest = line.strip_prefix("* VANISHED ")?;
+    let rest = rest.trim_start();
+    let rest = rest
+        .strip_prefix("(EARLIER)")
+        .map(str::trim_start)
+        .unwrap_or(rest);
+    let mut uids = Vec::new();
+    let mut overflow = false;
+    for part in rest.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((start, end)) = part.split_once(':') {
+            let Ok(start) = start.parse::<u32>() else {
+                continue;
+            };
+            let end = if end == "*" {
+                start
+            } else {
+                match end.parse::<u32>() {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                }
+            };
+            if start > end {
+                continue;
+            }
+            let count = u64::from(end) - u64::from(start) + 1;
+            if uids.len() as u64 + count > VANISHED_UID_LIMIT as u64 {
+                overflow = true;
+            }
+            if uids.len() < VANISHED_UID_LIMIT {
+                let take = (VANISHED_UID_LIMIT - uids.len()) as u64;
+                let last = u64::from(start) + take.min(count) - 1;
+                uids.extend(start..=last as u32);
+            }
+        } else if let Ok(uid) = part.parse::<u32>() {
+            if uids.len() < VANISHED_UID_LIMIT {
+                uids.push(uid);
+            } else {
+                overflow = true;
+            }
+        }
+    }
+    Some((uids, overflow))
 }
 
 fn literal_len(line: &str) -> Option<usize> {
@@ -1115,6 +1256,109 @@ mod tests {
         );
         client.logout().expect("logout");
         handle.join().expect("server");
+    }
+
+    fn start_qresync_server() -> (u16, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let handle = thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("timeout");
+            let mut reader = BufReader::new(stream.try_clone().expect("clone"));
+            let mut writer = stream;
+            writer
+                .write_all(b"* OK fake IMAP ready\r\n")
+                .expect("greeting");
+
+            loop {
+                let mut line = String::new();
+                let read = reader.read_line(&mut line).expect("read");
+                if read == 0 {
+                    break;
+                }
+                let line = line.trim_end_matches(['\r', '\n']).to_owned();
+                let Some((tag, command)) = line.split_once(' ') else {
+                    continue;
+                };
+                let upper = command.to_ascii_uppercase();
+                let response = if upper.starts_with("ENABLE QRESYNC") {
+                    format!("* ENABLED QRESYNC\r\n{tag} OK done\r\n")
+                } else if upper.starts_with("SELECT") && upper.contains("QRESYNC") {
+                    assert_eq!(command, "SELECT \"INBOX\" (QRESYNC (7 42))");
+                    format!(
+                        "* 10 EXISTS\r\n* OK [UIDVALIDITY 7] UIDs valid\r\n* OK [UIDNEXT 11] next\r\n* OK [HIGHESTMODSEQ 55] highest\r\n* VANISHED (EARLIER) 2:3,9\r\n* 1 FETCH (UID 1 FLAGS (\\Seen) MODSEQ (50))\r\n{tag} OK [READ-WRITE] selected\r\n"
+                    )
+                } else if upper.starts_with("SELECT") {
+                    assert_eq!(command, "SELECT \"INBOX\" (CONDSTORE)");
+                    format!(
+                        "* 10 EXISTS\r\n* OK [UIDVALIDITY 7] UIDs valid\r\n* OK [UIDNEXT 11] next\r\n* OK [HIGHESTMODSEQ 55] highest\r\n{tag} OK [READ-WRITE] selected\r\n"
+                    )
+                } else if upper.starts_with("UID FETCH") && upper.contains("CHANGEDSINCE") {
+                    assert_eq!(command, "UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE 42)");
+                    format!(
+                        "* 1 FETCH (UID 1 FLAGS (\\Seen) MODSEQ (50))\r\n* 2 FETCH (UID 2 FLAGS (\\Flagged) MODSEQ (51))\r\n{tag} OK done\r\n"
+                    )
+                } else if upper.starts_with("LOGOUT") {
+                    format!("* BYE bye\r\n{tag} OK done\r\n")
+                } else {
+                    format!("{tag} BAD unknown\r\n")
+                };
+                writer.write_all(response.as_bytes()).expect("write");
+                if upper.starts_with("LOGOUT") {
+                    break;
+                }
+            }
+        });
+        (port, handle)
+    }
+
+    #[test]
+    fn qresync_select_reports_vanished_messages_and_flag_changes() {
+        let (port, handle) = start_qresync_server();
+        let mut client =
+            ImapClient::connect("127.0.0.1", port, Duration::from_secs(5)).expect("connect");
+        client.enable("QRESYNC").expect("enable");
+        let info = client
+            .select_qresync("INBOX", 7, 42)
+            .expect("qresync select");
+        assert_eq!(info.select.exists, 10);
+        assert_eq!(info.select.uidvalidity, Some(7));
+        assert_eq!(info.select.uidnext, Some(11));
+        assert_eq!(info.select.highest_modseq, Some(55));
+        assert_eq!(info.vanished, vec![2, 3, 9]);
+        assert!(!info.vanished_overflow);
+        assert_eq!(info.flag_updates, vec![(1, vec!["\\Seen".to_owned()])]);
+        client.logout().expect("logout");
+        handle.join().expect("server");
+    }
+
+    #[test]
+    fn condstore_select_and_changed_since_flags() {
+        let (port, handle) = start_qresync_server();
+        let mut client =
+            ImapClient::connect("127.0.0.1", port, Duration::from_secs(5)).expect("connect");
+        let info = client.select_condstore("INBOX").expect("condstore select");
+        assert_eq!(info.highest_modseq, Some(55));
+        let flags = client.fetch_flags_changed_since(42).expect("changed since");
+        assert_eq!(
+            flags,
+            vec![
+                (1, vec!["\\Seen".to_owned()]),
+                (2, vec!["\\Flagged".to_owned()]),
+            ]
+        );
+        client.logout().expect("logout");
+        handle.join().expect("server");
+    }
+
+    #[test]
+    fn caps_vanished_ranges_instead_of_expanding_without_bound() {
+        let (uids, overflow) = parse_vanished("* VANISHED (EARLIER) 1:20000").expect("vanished");
+        assert!(overflow);
+        assert_eq!(uids.len(), VANISHED_UID_LIMIT);
+        assert_eq!(uids.first(), Some(&1));
     }
 
     #[test]

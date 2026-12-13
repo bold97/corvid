@@ -20,18 +20,19 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 
 - ✅ IMAP client: greeting, CAPABILITY, LOGIN/AUTHENTICATE PLAIN, LIST, SELECT, UID SEARCH, UID FETCH, LOGOUT; implicit TLS and STARTTLS; IDLE/incremental sync next.
 - ✅ SMTP client: EHLO, AUTH PLAIN/LOGIN, MAIL/RCPT/DATA, dot-stuffing; implicit TLS and STARTTLS.
-- ✅ Folder listing and SELECT metadata (EXISTS/UIDVALIDITY/UIDNEXT); flags parsed from FETCH; QRESYNC next.
+- ✅ Folder listing and SELECT metadata (EXISTS/UIDVALIDITY/UIDNEXT/HIGHESTMODSEQ); flags parsed from FETCH; CONDSTORE and QRESYNC.
 - ✅ `core-store::sync::sync_folder` fetches EML and imports it into the store; `sync_account` adds saved settings + LOGIN; fake-IMAP sync test passes.
 - ✅ UI "Add account & sync": account form, IMAP host/port/TLS choice, app password, background sync thread, refresh.
 - ✅ Real TLS handshakes against Gmail (IMAPS 993, SMTPS 465, SMTP STARTTLS 587) pass.
 - ✅ Per-address connect timeout, so an unreachable provider fails fast.
-- ✅ Incremental sync: `folder_sync` (UIDVALIDITY/UIDNEXT/last_uid), `UID SEARCH UID <last+1>:*`, oldest-first limit, UIDVALIDITY resync.
+- ✅ Incremental sync: `folder_sync` (UIDVALIDITY/UIDNEXT/last_uid/highest_modseq), `UID SEARCH UID <last+1>:*`, oldest-first limit, UIDVALIDITY resync.
 - ✅ Flags: stored for new messages and refreshed for existing messages (`UID FETCH 1:* (UID FLAGS)`); UI shows the flag count.
 - ✅ Read/flagged toggles: list markers and bold unread; reader buttons update the store optimistically and send `UID STORE ±FLAGS.SILENT` in the background, reverting the local change if the server refuses. Without a saved password the toggle stays local with a clear status.
 - ✅ IMAP IDLE primitive + bounded watch loop (`watch_folder`/`watch_account`): initial sync, IDLE event, sync again, max events/timeouts.
 - ✅ Long-lived watch: `idle_until` polls a stop flag about once a second; `watch_folder_until`/`watch_account_until` run until stopped and report progress after the initial sync and every event.
 - ✅ UI "Watch INBOX (until stopped)": streams progress and a **Stop watching** toolbar button ends the worker promptly.
 - ✅ EXPUNGE handling: an expunge event resyncs, then deletes local messages whose UID the server no longer lists (transactional; local drafts without a UID are kept; skipped after a resync or failed fetch).
+- ✅ CONDSTORE/QRESYNC: `folder_sync.highest_modseq` persists the mod-sequence; the next sync enables QRESYNC and selects from `(UIDVALIDITY, modseq)`, applying `VANISHED` deletions and changed flags from the SELECT response. Without QRESYNC, CONDSTORE `CHANGEDSINCE` limits the flag fetch; oversized VANISHED ranges fall back to a UID-list compare. `SyncReport::qresync` reports the path. Fake-server tests cover vanished/changed flags and the real Dovecot lab asserts QRESYNC is accepted.
 - ✅ Folder sync: **Refresh folders** lists the server's mailboxes and creates local rows; roles come from special-use attributes (`\Sent`, `\Drafts`, `\Trash`, `\Junk`, `\Archive`, `\All`, `\Flagged`, `\Inbox`) with a name fallback; `\Noselect` mailboxes are skipped. **Sync folder** fetches the selected mailbox (INBOX maps to `INBOX`). Deduplication is per folder, so the same Message-ID can live in INBOX and Archive as separate rows.
 - ✅ Delete/undo: confirmation soft-deletes the local message (`deleted_at` hides it from lists, search, and the reader) and marks the server copy `\Deleted` with `UID STORE`; no `EXPUNGE`. **Undo delete** restores the row and removes `\Deleted`. A purge API exists; automatic Trash cleanup and a purge UI are pending.
 - ✅ Move: **Move...** picks another folder and uses IMAP `UID MOVE` when advertised, otherwise `UID COPY` + `+FLAGS.SILENT (\Deleted)` + `UID EXPUNGE` with UIDPLUS (never a plain EXPUNGE). The local source row is removed after success; the destination fetches the message on its next sync.
@@ -48,8 +49,8 @@ Status: ✅ done · 🔄 being built · 📋 planned · 🔍 looking into it
 - ✅ Browser authorization: the account dialog stores an authorization endpoint, opens the system browser (`xdg-open`/`open`/`start`), listens on a loopback port, validates `state`, exchanges the code, and saves the refresh token to the keychain; a unit test drives the callback listener.
 - ✅ Token revocation: `core-mail::oauth2::revoke_token` implements RFC 7009; the account dialog's **Revoke & forget tokens** calls the provider (when a revocation endpoint is configured) and then removes the refresh token and client secret from the keychain; without an endpoint it forgets locally.
 - 📋 Device-code flow and a re-auth prompt.
-- ✅ Mailpit SMTP lab passes. Real Dovecot 2.4.2 IMAP lab passes over loopback: `tools/lab/start-dovecot.sh` (rootless, apt packages + proot) plus the ignored `lab_imap` test cover LIST, sync, `UID STORE \Seen`, and incremental resync. GreenMail/Docker remains an optional path.
-- 📋 QRESYNC/CONDSTORE; device-code flow; re-auth prompt.
+- ✅ Mailpit SMTP lab passes. Real Dovecot 2.4.2 IMAP lab passes over loopback: `tools/lab/start-dovecot.sh` (rootless, apt packages + proot) plus the ignored `lab_imap` test cover LIST, sync, `UID STORE \Seen`, incremental resync, and a QRESYNC SELECT. GreenMail/Docker remains an optional path.
+- 📋 Device-code flow; re-auth prompt; POP3.
 
 ## M3 — egui shell
 
